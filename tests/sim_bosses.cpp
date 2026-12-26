@@ -3,8 +3,8 @@
 using namespace sim;
 struct Setup{ const char* boss; const char* level; int weapon,trophies; bool armor; int sharp; std::vector<Act> acts; float minT,maxT; };
 int main(int argc,char** argv){
-  const std::vector<Setup> S={{"rook","tower",1,0,false,0,{Act::Ram,Act::Ricochet},50,150},{"bishop","bishop_city",2,1,false,1,{Act::DiagonalWind,Act::SuperAttack},90,260},
-    {"knight","knight_queen",2,2,false,3,{Act::Jump,Act::TripleJump},90,270},{"queen","knight_queen",3,3,true,3,{Act::ExtremeRam,Act::SuperJump},110,330},{"king","king_city",3,4,true,4,{Act::Summon,Act::Whirlwind},140,400}};
+  const std::vector<Setup> S={{"rook","tower",1,0,false,0,{Act::Ram,Act::Ricochet},35,110},{"bishop","bishop_city",2,1,false,1,{Act::DiagonalWind,Act::SuperAttack},60,175},
+    {"knight","knight_queen",2,2,false,3,{Act::Jump,Act::TripleJump},60,180},{"queen","knight_queen",3,3,true,3,{Act::ExtremeRam,Act::SuperJump},60,220},{"king","king_city",3,4,true,4,{Act::Summon,Act::Whirlwind},75,270}};
   const char* only=argc>1?argv[1]:nullptr; int seeds=argc>2?atoi(argv[2]):4;
   for(auto& s:S){ if(only&&strcmp(only,"all")&&strcmp(only,s.boss)) continue;
     auto start=[&](Host& h){ Progress p; p.level=s.level; p.checkpoint="shrine_0"; p.flags={"woke","intro_said"}; if(!strcmp(s.boss,"queen")){ p.flags.insert("boss_knight"); } h.g.continueGame(p); h.step({}); h.g.prog.maxPotions=3+s.trophies; h.g.debugArm(s.weapon,s.trophies,s.armor); h.g.prog.sharp=s.sharp; CHECK(h.g.debugStartBoss(s.boss),"no boss %s",s.boss); };
