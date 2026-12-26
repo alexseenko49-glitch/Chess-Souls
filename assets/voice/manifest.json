@@ -1,0 +1,95 @@
+{
+ "bishop_boss_intro": {
+  "session": "BJ71yNbdledUVdgBVVFV"
+ },
+ "bishop_boss_death": {
+  "session": "CnHQxUDNirYouX7PEoUI",
+  "generation": "4FiNYS6YB6gwieiFgxbC",
+  "voice": "Joker - Sarcastic & Insidious",
+  "seconds": 2.72
+ },
+ "narrator_intro": {
+  "session": "7fr3uU3jFEYVg9fEtfNL",
+  "generation": "SQ5HwJRj6seFS4McoWru",
+  "voice": "Alexey - Deep Russian Storyteller",
+  "seconds": 8.4
+ },
+ "narrator_guards": {
+  "session": "28ChCju3OitNn4OsJZdT",
+  "generation": "tgG6RZ8WzjTMDl5Jmktm",
+  "voice": "Alexey - Deep Russian Storyteller",
+  "seconds": 4.08
+ },
+ "narrator_victory": {
+  "session": "YZDydsYzkctZeo8ddVy5",
+  "generation": "ZsV7frvRkGFWAMrtZauR",
+  "voice": "Alexey - Deep Russian Storyteller",
+  "seconds": 5.2
+ },
+ "narrator_death": {
+  "session": "NWKf1USa2liBRyyJIaXF",
+  "generation": "DFpkYBXbuECPq6JQ9HGI",
+  "voice": "Alexey - Deep Russian Storyteller",
+  "seconds": 2.24
+ },
+ "rook_boss_intro": {
+  "session": "T6NZrUcyBgAC6wH3PdTM",
+  "generation": "yLGep5ivPlWqkV9dR3iA",
+  "voice": "Mr. Mystery - Dark & Tense",
+  "seconds": 4.72
+ },
+ "rook_boss_death": {
+  "session": "Y39UTaook8r7fetZH0jg",
+  "generation": "R5MyNu0OyrCrrTwrRRTF",
+  "voice": "Mr. Mystery - Dark & Tense",
+  "seconds": 3.04
+ },
+ "merchant_rook_hello": {
+  "session": "0nMFjORnu4t0tTZjQoGL",
+  "generation": "fY5O2uaJ1iVT42L0C9Z6",
+  "voice": "Emmanuelle - Sensual Femme Fatale",
+  "seconds": 4.88
+ },
+ "merchant_rook_offer": {
+  "session": "4AMeYdy2k4BBvQfqS96g",
+  "generation": "wQs7TvEc8eherglHIETN",
+  "voice": "Emmanuelle - Sensual Femme Fatale",
+  "seconds": 8.8
+ },
+ "merchant_rook_thanks": {
+  "session": "NhUpJeq8lukxLt9mx4Hn",
+  "generation": "9iMTx8QRCIeWIGHVepNB",
+  "voice": "Emmanuelle - Sensual Femme Fatale",
+  "seconds": 6.24
+ },
+ "knight_boss_intro": {
+  "session": "bstozVBsEY9H0mf4TeZj",
+  "generation": "rZwdEkHEqao8d6djEBfP",
+  "voice": "Ivar Scarzban - Versatile",
+  "seconds": 2.48
+ },
+ "merchant_bishop_hello": {
+  "session": "WuCuI6PnEfOweR9Pzr2N",
+  "generation": "TbkiQsmBQKviP6YOfSvY",
+  "voice": "Ivan - New Year Storyteller",
+  "seconds": 6.32
+ },
+ "queen_boss_intro": {
+  "session": "3zq6x3JKglyzbzR7H5TO",
+  "generation": "biylj8dkU4OVNpOCUgwk",
+  "voice": "Elen Kuragina – Golden & Dangerous",
+  "seconds": 4
+ },
+ "queen_boss_death": {
+  "session": "uHZt6uOwhaKveBpkaZCB",
+  "generation": "mdJNZovfkXJYM6LoMCrv",
+  "voice": "Elen Kuragina – Golden & Dangerous",
+  "seconds": 2.48
+ },
+ "king_summon": {
+  "session": "REzi6zfkL1rgRN3BqSgK",
+  "generation": "bmumEQVggV9fXNAVD3qZ",
+  "voice": "Dmitri - Deep and Measured",
+  "seconds": 1.6
+ }
+}
