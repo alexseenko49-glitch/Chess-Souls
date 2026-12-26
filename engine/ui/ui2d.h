@@ -21,6 +21,9 @@ public:
   void text(Font f,const std::string& s,float x,float y,float size,Vec4 color={1,1,1,1},Align a=Align::Left,bool shadow=true); // y = top of line
   float textWidth(Font f,const std::string& s,float size);
   float textWrapped(Font f,const std::string& s,float x,float y,float w,float size,Vec4 color={1,1,1,1},Align a=Align::Left); // returns height used
+  // additions: raised metal/stone lettering for the game title and big banners ("БОСС ПОВЕРЖЕН"); y = top of line. glow 0..1 = ember halo
+  void reliefText(Font f,const std::string& s,float x,float y,float size,Vec4 color={0.93f,0.80f,0.55f,1},Align a=Align::Left,float glow=0);
+  bool hasImage(const std::string& name);  // true if assets/ui/<name>.png exists (loads it)
 private: struct Impl; std::unique_ptr<Impl> d;
 };
 }

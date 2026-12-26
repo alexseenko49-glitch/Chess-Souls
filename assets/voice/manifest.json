@@ -1,6 +1,9 @@
 {
  "bishop_boss_intro": {
-  "session": "BJ71yNbdledUVdgBVVFV"
+  "session": "BJ71yNbdledUVdgBVVFV",
+  "generation": "XvmI8DOdOnw8YidKIRFY",
+  "voice": "Joker - Sarcastic & Insidious",
+  "seconds": 9.2
  },
  "bishop_boss_death": {
   "session": "CnHQxUDNirYouX7PEoUI",
@@ -91,5 +94,17 @@
   "generation": "bmumEQVggV9fXNAVD3qZ",
   "voice": "Dmitri - Deep and Measured",
   "seconds": 1.6
+ },
+ "bishop_boss_intro_alt": {
+  "session": "LANsIQUBhVgUrjOdEgnE",
+  "generation": "XEJOQPlTmz87BEef8QEp",
+  "voice": "Joker - Sarcastic & Insidious",
+  "seconds": 8
+ },
+ "narrator_sword": {
+  "session": "vFHgsXxZmQ66P7BhXtR8",
+  "generation": "kwrt3VpFSBOFgh8zd9Um",
+  "voice": "Alexey - Deep Russian Storyteller",
+  "seconds": 4.4
  }
 }

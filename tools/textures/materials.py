@@ -20,26 +20,26 @@ def mat(name, size, strength=1.0, em=(0, 0, 0)):
 # ---------------------------------------------------------------- marble
 def marble(seed, dark, rot=0):
     """returns albedo, vein mask, roughness. Veins are zero lines of strongly domain-warped low frequency noise."""
-    w1, w2 = fbm(seed, 2, 90, 2.0), fbm(seed + 1, 2, 90, 2.0)
+    w1, w2 = fbm(seed, 2, 90, 2.5), fbm(seed + 1, 2, 90, 2.5)
     fx, fy = fbm(seed + 2, 12, 300, 1.6), fbm(seed + 3, 12, 300, 1.6)
     diag = np.sin(2 * np.pi * (2 * C + 1 * R) / N + 1.1 * w1)      # main direction of the bedding
     base = fbm(seed + 4, 2, 60, 2.2)
     v = np.zeros((N, N), np.float32); gold = v.copy(); soft = v.copy()
     for k, (lo, w, amp, cov) in enumerate([(2, .035, 1., .55), (3, .03, .8, .5), (4, .03, .55, .5), (7, .04, .4, .45)]):
-        n = fbm(seed + 10 + k, lo, 40, 2.4)
-        n = warp(n + .55 * diag * (k < 2), w1 * 34 + fx * 3.0, w2 * 34 + fy * 3.0)
+        n = fbm(seed + 10 + k, lo, 40, 2.7)
+        n = warp(n + (1.5, 1.1, .5, .3)[k] * diag, w1 * 26 + fx * 1.7, w2 * 26 + fy * 1.7)
         g = np.hypot(np.roll(n, -1, 0) - n, np.roll(n, -1, 1) - n) * N / 60 + .25     # constant width in space
         m = fbm(seed + 20 + k, 2, 20, 1.8)
         press = sstep(-.6, 1.5, m + (cov - .5) * 2)
         d = np.abs(n) / g
         line = np.exp(-(d / (w * (.18 + 1.0 * press))) ** 1.3) * press ** .8 * amp
         v = np.maximum(v, line)
-        soft = np.maximum(soft, np.exp(-(d / (w * 6)) ** 1.0) * press * amp)
+        soft = np.maximum(soft, np.exp(-(d / (w * (4 + 9 * press))) ** 1.0) * press * amp * (1 if k < 2 else .6))
         if k == 1:
             gold = line * sstep(-.3, .7, fbm(seed + 31, 2, 12, 1.8))
     grain = fbm(seed + 40, 60, 400, .6)
     cloud = n01(warp(base, w1 * 26, w2 * 26), 1.8)
-    hair = cracks(seed + 50, 26, 1.5, .4, 20)
+    hair = cracks(seed + 50, 18, 1.3, .3, 16)
     if dark:
         a = mix(rgb(17, 17, 20), rgb(33, 34, 39), cloud ** 1.6)
         a = mix(a, rgb(58, 59, 64), .34 * soft)
@@ -288,9 +288,9 @@ def grain(seed, idx=None, rng=None, knots=5, along=0.06):
         ks = np.maximum(ks, np.exp(-d ** 2.2))
         bend = bend + np.sign(dx) * -.030 * np.exp(-(dy / (s * 4.2)) ** 2) * np.exp(-np.abs(dx) / (s * 3))
     u = x + bend + w * .012
-    ph = u * 34 + 1.6 * fbm(seed + 1, 2, 10, 2, 1, along * 5)
+    ph = u * 46 + 1.5 * fbm(seed + 1, 2, 8, 2.4, 1, along * 2.2)
     saw = ph % 1
-    rings = saw ** 2.2 * (1 - sstep(.93, 1, saw))
+    rings = saw ** 1.7 * (1 - sstep(.90, 1, saw)) * (.55 + .45 * n01(fbm(seed + 3, 3, 40, 1.4, 1, along)))
     fib = fbm(seed + 2, 24, 500, .75, 1, along * .5)
     return rings, fib, ks
 
@@ -303,7 +303,7 @@ def wood(name, size):
     A = mix(A, rgb(150, 112, 74), .35 * sstep(0, 2, fbm(94, 2, 20, 2, 1, .2)))
     A = mix(A, rgb(48, 29, 17), np.clip(ks * .9 + pores * .5, 0, 1))
     A = A * (1 + .07 * fib)[..., None]
-    h = -rings * .0005 + fib * .00022 - pores * .0007 + ks * .0006 + fbm(95, 2, 14, 2) * .0007
+    h = -rings * .00022 + fib * .00022 - pores * .0007 + ks * .0006 + fbm(95, 2, 14, 2) * .0007
     save(name, A, h, size, .52 + .12 * rings + .05 * fib + .1 * pores, k=.7)
 
 
@@ -332,10 +332,10 @@ def planks(name, size):
     m = sstep(0, .0025, s2)
     per = lambda a, b: rng.uniform(a, b, n)[k].astype(np.float32)
     A = mix(mix(rgb(124, 96, 68), rgb(96, 70, 47), per(0, 1)), rgb(122, 112, 98), per(0, .75))
-    A = A * (1 - .36 * rings + .09 * fib + per(-.10, .10))[..., None]
+    A = A * (1 - .34 * rings + .11 * fib + per(-.10, .10))[..., None]
     A = mix(A, rgb(140, 131, 116), .38 * sstep(.1, 1.8, fbm(123, 2, 200, 1.4, 1, .3)))          # silvered by weather
     A = mix(A, rgb(44, 29, 19), np.clip(ks * .8 + long * .75, 0, 1))
-    h = m * .012 * (1 - np.exp(-np.maximum(s2, 0) / .006)) + per(-.002, .002) - rings * .0011 + fib * .0004 - long * .0035 + ks * .0012 \
+    h = m * .012 * (1 - np.exp(-np.maximum(s2, 0) / .006)) + per(-.002, .002) - rings * .0006 + fib * .0005 - long * .0035 + ks * .0012 \
         - .0012 * (lx / hw) ** 2 * per(-1, 1.5)
     r = .72 + .08 * fib + .08 * long
     metal = np.zeros((N, N), np.float32)
@@ -358,25 +358,25 @@ def planks(name, size):
 @mat('bark', 1.5)
 def bark(name, size):
     w = fbm(141, 3, 60, 1.8, 1, .4), fbm(142, 3, 60, 1.8)
-    p = scatter(143, 150, 1)
+    p = scatter(143, 110, 1)
     # long vertical plates: anisotropic voronoi (squeezed rows), periodic through integer replication
-    p2 = np.concatenate([np.stack([p[:, 0], (p[:, 1] + j) / 1], 1) for j in (0,)])
+    p2 = np.concatenate([np.stack([p[:, 0], p[:, 1]], 1) for j in (0,)])
     q = R / N, C / N
     from scipy.spatial import cKDTree as T
-    t = T(p2 * [1, 3.2], boxsize=[1, 3.2])
-    pts = np.stack([((R + w[1] * 16) / N % 1).ravel(), ((C + w[0] * 9) / N % 1).ravel() * 3.2], 1).astype(np.float64)
+    t = T(p2 * [1, 4.5], boxsize=[1, 4.5])
+    pts = np.stack([((R + w[1] * 16) / N % 1).ravel(), ((C + w[0] * 9) / N % 1).ravel() * 4.5], 1).astype(np.float64)
     d, i = t.query(pts, k=2)
     d = d.reshape(N, N, 2).astype(np.float32); i = i.reshape(N, N, 2)[..., 0]
     e = (d[..., 1] - d[..., 0])
     e = e * (1 + .35 * fbm(144, 8, 120, 1.4, 1, .4))
-    plate = sstep(.01, .13, e)
+    plate = sstep(.0, .085, e)
     fib = fbm(145, 14, 420, 1.0, 1, .22); lay = fbm(146, 8, 260, 1.4, .8, 1.3)
     rng = np.random.default_rng(147)
-    h = plate * .017 + rng.uniform(-.004, .004, 150).astype(np.float32)[i] + fib * .0014 * (.4 + plate) + lay * .0016 * plate
+    h = plate * .017 + rng.uniform(-.004, .004, 110).astype(np.float32)[i] + fib * .0014 * (.4 + plate) + lay * .0016 * plate
     cav = np.clip((h - blur(h, 10)) / .008, -1, 1)
     A = mix(rgb(50, 38, 29), rgb(116, 99, 82), np.clip(plate * .75 + .13 * lay + .10 * fib, 0, 1))
     A = mix(A, rgb(128, 118, 104), .35 * np.clip(cav, 0, 1))
-    g = sstep(.6, 1.6, fbm(148, 2, 120, 1.6) + cav * .3)
+    g = sstep(.7, 2.2, fbm(148, 2, 300, 1.3) + cav * .3)
     A = mix(A, mix(rgb(62, 68, 34), rgb(108, 112, 68), n01(fbm(149, 20, 480, .7))), .6 * g)
     save(name, A, h, size, .92 - .06 * plate, k=.6)
 
