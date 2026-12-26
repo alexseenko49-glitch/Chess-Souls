@@ -17,7 +17,7 @@ struct PointLight { Vec3 pos; Vec3 color{1,0.6f,0.25f}; float intensity=20; floa
 enum class ParticleKind { Smoke, Spark, Dust, Glow, Wind, Shard };   // Spark/Glow additive
 struct Particle { Vec3 pos; float size; Vec4 color; float rot; ParticleKind kind; };
 struct DrawParams { Vec3 tint{1,1,1}; float uvScale=1; Vec3 emissive{0,0,0}; float flash=0; /*0..1 blend to red-hot hit flash*/ float dissolve=0; bool castShadow=true; };
-struct GfxSettings { int shadowQuality=2; /*0..3*/ bool ssao=true, bloom=true, volumetric=true, fxaa=true; float renderScale=1.0f; float brightness=1.0f; };
+struct GfxSettings { int shadowQuality=2; /*0..3*/ bool ssao=true, bloom=true, volumetric=true, fxaa=true; float renderScale=1.0f; float brightness=1.0f; int maxLights=24; };
 class Renderer {
 public:
   Renderer(); ~Renderer();

@@ -7,6 +7,11 @@
 #include <vector>
 #include <unordered_map>
 namespace ce::gl {
+#ifdef CE_GLES
+inline const char* GLSL_HEAD="#version 300 es\nprecision highp float; precision highp int; precision highp sampler2D; precision highp samplerCube; precision highp sampler2DArrayShadow;\n";
+#else
+inline const char* GLSL_HEAD="#version 330 core\n";
+#endif
 inline void texParam(GLenum t,GLint mn,GLint mg,GLint wrap){ glTexParameteri(t,GL_TEXTURE_MIN_FILTER,mn); glTexParameteri(t,GL_TEXTURE_MAG_FILTER,mg); glTexParameteri(t,GL_TEXTURE_WRAP_S,wrap); glTexParameteri(t,GL_TEXTURE_WRAP_T,wrap); }
 // Linked program with cached uniform locations. Every sampler name gets its own fixed texture unit.
 struct Prog { GLuint id=0; std::unordered_map<std::string,GLint> locs; std::unordered_map<std::string,int> units;

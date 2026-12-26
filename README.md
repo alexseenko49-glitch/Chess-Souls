@@ -8,7 +8,15 @@
 **Windows:** распакуйте архив и запустите `ChessSouls.exe`. Папки `assets` и `shaders` должны лежать рядом.
 Нужна видеокарта с OpenGL 3.3. Если игра тормозит: Настройки → качество теней, SSAO, масштаб рендера.
 
-## Управление
+**Android:** установите `ChessSouls-Android.apk` (Android 8.0 и новее, 64-битный процессор, OpenGL ES 3.0). Телефон спросит разрешение на установку из этого источника.
+Если игра тормозит, она сама снижает масштаб рендера; остальное есть в настройках.
+
+## Управление на телефоне
+
+Слева джойстик (отведите палец дальше от центра, чтобы бежать), справа камера. Кнопки: меч, тяжёлый удар, перекат, блок, цель, зелье, нож.
+Подсказка внизу экрана («Обыскать» и другие) нажимается пальцем.
+
+## Управление на ПК
 
 | Клавиша | Действие |
 |---|---|
@@ -42,6 +50,13 @@ Linux (нужны CMake, Ninja, GCC 13+, `xorg-dev`, `libgl1-mesa-dev`):
 Windows-версия из Linux (`mingw-w64`):
 
     cmake -S . -B build-win -G Ninja -DCMAKE_TOOLCHAIN_FILE=tools/mingw.cmake && ninja -C build-win ChessSouls
+
+Android (NDK r27, build-tools 34, `android.jar` платформы 34, JDK 17+, ffmpeg, Pillow), без Gradle:
+
+    ANDROID_NDK=... ANDROID_BUILD_TOOLS=... ANDROID_PLATFORM_JAR=... tools/android/build_apk.sh
+
+APK подписывается ключом из `KEYSTORE`, а без него создаётся отладочный ключ. Обновление ставится поверх старой версии, только если ключ тот же.
+Мобильный режим можно запустить и на ПК: сборка с `-DCE_GLES=ON`, запуск с `--touch`.
 
 Тесты: `ninja -C build sim_playthrough sim_bosses sim_corpse sim_fuzz world_walk`, запускать из корня репозитория.
 

@@ -35,6 +35,11 @@ const Fallback FB[]={{"white_marble",{.86f,.84f,.80f},.16f,0},{"black_marble",{.
   {"fire",{1.f,.55f,.18f},1,0},{"window_glow",{1.f,.62f,.28f},.5f,0},{"rune_glow",{.45f,.62f,1.f},.5f,0},{"water",{.03f,.07f,.08f},.06f,0}};
 // column-major bases: direction = face * (u,v,1)
 const float CUBE_FACE[6][9]={{0,0,-1,0,-1,0,1,0,0},{0,0,1,0,-1,0,-1,0,0},{1,0,0,0,0,1,0,1,0},{1,0,0,0,0,-1,0,-1,0},{1,0,0,0,-1,0,0,0,1},{-1,0,0,0,-1,0,0,0,-1}};
+#ifdef CE_GLES
+const float NEARPAD=170;   // no depth clamp on ES: keep far casters inside the volume
+#else
+const float NEARPAD=60;
+#endif
 const int CUBE=128,CUBE_MIPS=6,MAXL=24,BLOOM=6;
 bool same(const Environment& a,const Environment& b){ auto d=[](Vec3 x,Vec3 y){return length(x-y);};
   return d(a.sunDir,b.sunDir)<.004f&&d(a.sunColor,b.sunColor)<.01f&&std::fabs(a.sunIntensity-b.sunIntensity)<.04f&&d(a.skyZenith,b.skyZenith)<.006f&&d(a.skyHorizon,b.skyHorizon)<.006f&&d(a.ground,b.ground)<.006f&&d(a.fogColor,b.fogColor)<.008f&&std::fabs(a.cloudCover-b.cloudCover)<.01f&&a.indoor==b.indoor; }
@@ -50,7 +55,7 @@ struct Renderer::Impl {
   bool ok=false;
 
   std::string readFile(const std::string& p){ std::ifstream f(p,std::ios::binary); if(!f){ std::fprintf(stderr,"[gfx] missing %s\n",p.c_str()); return {}; } std::stringstream s; s<<f.rdbuf(); return s.str(); }
-  bool load(Prog& p,const char* vs,const char* fs,std::vector<const char*> inc={}){ std::string h="#version 330 core\n"+readFile(shaders+"/common.glsl")+"\n",v=h; for(auto i:inc) h+=readFile(shaders+"/"+i)+"\n"; return p.build(fs,v+readFile(shaders+"/"+vs),h+readFile(shaders+"/"+fs)); }
+  bool load(Prog& p,const char* vs,const char* fs,std::vector<const char*> inc={}){ std::string h=std::string(GLSL_HEAD)+readFile(shaders+"/common.glsl")+"\n",v=h; for(auto i:inc) h+=readFile(shaders+"/"+i)+"\n"; return p.build(fs,v+readFile(shaders+"/"+vs),h+readFile(shaders+"/"+fs)); }
   bool init(){
     { std::ifstream f(assets+"/textures/materials.txt"); std::string l; while(std::getline(f,l)){ if(l.empty()||l[0]=='#') continue; std::istringstream s(l); std::string n; std::array<float,5> a{2,1,0,0,0}; if(s>>n){ for(auto&x:a) if(!(s>>x)) break; if(a[0]<=0) a[0]=2; matCfg[n]=a; } } }
     bool r=load(pGeom,"geom.vert","geom.frag",{"noise.glsl"}); r&=load(pShadow,"shadow.vert","shadow.frag",{"noise.glsl"}); r&=load(pCubeSky,"fs.vert","cube_sky.frag",{"noise.glsl","sky.glsl"}); r&=load(pCubeFilter,"fs.vert","cube_filter.frag");
@@ -123,7 +128,7 @@ struct Renderer::Impl {
     glDisable(GL_BLEND); glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(GL_TRUE); glEnable(GL_DEPTH_CLAMP); glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(1.6f,2.5f); pShadow.use(); pShadow.f("uTime",time); pShadow.tex("uNoise",GL_TEXTURE_2D,noise); glViewport(0,0,shadowRes,shadowRes);
     for(int c=0;c<3;c++){ // bounding sphere of the slice, snapped to texels: no shimmering
       float f=sp[c]; split[c]=f; float cz=std::min(f,.5f*(n+f)*(1+k)); float R=std::max(std::sqrt((f-cz)*(f-cz)+f*f*k),std::sqrt((n-cz)*(n-cz)+n*n*k)); R=std::ceil(R*8)/8; float texel=2*R/shadowRes; stexel[c]=texel;
-      Vec3 lc=mulPoint(lv,mulPoint(iv,{0,0,-cz})); lc.x=std::floor(lc.x/texel)*texel; lc.y=std::floor(lc.y/texel)*texel; svp[c]=Mat4::ortho(lc.x-R,lc.x+R,lc.y-R,lc.y+R,-lc.z-R-60,-lc.z+R+20)*lv; n=f*.85f;
+      Vec3 lc=mulPoint(lv,mulPoint(iv,{0,0,-cz})); lc.x=std::floor(lc.x/texel)*texel; lc.y=std::floor(lc.y/texel)*texel; svp[c]=Mat4::ortho(lc.x-R,lc.x+R,lc.y-R,lc.y+R,-lc.z-R-NEARPAD,-lc.z+R+20)*lv; n=f*.85f;
       glBindFramebuffer(GL_FRAMEBUFFER,shadowFbo[c]); glClear(GL_DEPTH_BUFFER_BIT); pShadow.m4("uVP",svp[c]); Frustum fr(svp[c],true);
       for(auto&it:items){ if(!it.p.castShadow||it.p.dissolve>=1||!fr.hit(it.box)||length(it.box.hi-it.box.lo)<texel*3) continue; pShadow.m4("uM",it.m); pShadow.f("uDissolve",it.p.dissolve);
         for(auto&p:models[it.h].parts){ const Material& mt=mats[p.mat]; if(mt.kind==4||mt.kind==3) continue; if(mt.twoSided) glDisable(GL_CULL_FACE); else { glEnable(GL_CULL_FACE); glCullFace(GL_BACK); } drawPart(p,fr,it.m); } } }
@@ -144,8 +149,8 @@ struct Renderer::Impl {
     glDisable(GL_DEPTH_TEST); }
   std::vector<PointLight> pickLights(const Frustum& fr){ struct S{ float s; PointLight l; }; std::vector<S> v;
     for(auto&l:lights){ Vec3 r{l.radius,l.radius,l.radius}; Aabb b{l.pos-r,l.pos+r}; if(l.intensity<=0||!fr.hit(b)) continue; float d=std::max(0.f,length(l.pos-cam.pos)-l.radius*.5f); v.push_back({l.intensity*(l.color.x+l.color.y+l.color.z)*l.radius/(4+d*d),l}); }
-    std::sort(v.begin(),v.end(),[](const S&a,const S&b){return a.s>b.s;}); std::vector<PointLight> o; float cut=v.size()>(size_t)MAXL?v[MAXL].s:0;
-    for(size_t i=0;i<v.size()&&i<(size_t)MAXL;i++){ PointLight l=v[i].l; if(cut>0) l.intensity*=smooth((v[i].s/cut-1)/.35f); // fades out before it is dropped, so no popping
+    std::sort(v.begin(),v.end(),[](const S&a,const S&b){return a.s>b.s;}); std::vector<PointLight> o; size_t cap=(size_t)std::clamp(set.maxLights,1,MAXL); float cut=v.size()>cap?v[cap].s:0;
+    for(size_t i=0;i<v.size()&&i<cap;i++){ PointLight l=v[i].l; if(cut>0) l.intensity*=smooth((v[i].s/cut-1)/.35f); // fades out before it is dropped, so no popping
       if(l.flicker){ float p=std::fmod(std::fabs(l.pos.x*12.7f+l.pos.z*7.3f+l.pos.y*3.1f),100.f); l.intensity*=.88f+.07f*std::sin(time*7.3f+p)+.05f*std::sin(time*12.9f+p*2.3f)+.05f*std::sin(time*3.1f+p*1.7f); l.pos+=Vec3{std::sin(time*8.1f+p),std::sin(time*9.7f+p),std::cos(time*6.9f+p)}*.025f; } o.push_back(l); } return o; }
   void blurPass(GLuint src,GLuint dst,int r){ target(dst,hw,hh); Prog& p=pBlur; p.use(); p.tex("uSrc",GL_TEXTURE_2D,src); p.tex("uDepth",GL_TEXTURE_2D,tDepth); p.v2("uPx",1.f/hw,1.f/hh); p.f("uNear",cam.znear); p.f("uFar",cam.zfar); p.i("uRad",r); fs(); }
   void down(GLuint src,int w,int h,bool first){ pDown.use(); pDown.tex("uSrc",GL_TEXTURE_2D,src); pDown.v2("uPx",1.f/w,1.f/h); pDown.i("uFirst",first); fs(); }
@@ -195,7 +200,7 @@ void Renderer::light(const PointLight& l){ d->lights.push_back(l); }
 void Renderer::particles(const std::vector<Particle>& p){ d->parts.insert(d->parts.end(),p.begin(),p.end()); }
 void Renderer::end(){ if(d->ok) d->frame(); d->blur=0; d->hit=0; d->lastDraws=d->draws; }
 void Renderer::blurBackground(float a){ d->blur=a; } void Renderer::postHit(float a){ d->hit=a; }
-bool Renderer::screenshot(const std::string& f){ std::vector<unsigned char> px((size_t)d->W*d->H*3); glBindFramebuffer(GL_READ_FRAMEBUFFER,0); glPixelStorei(GL_PACK_ALIGNMENT,1); glReadPixels(0,0,d->W,d->H,GL_RGB,GL_UNSIGNED_BYTE,px.data()); glPixelStorei(GL_PACK_ALIGNMENT,4);
+bool Renderer::screenshot(const std::string& f){ size_t n=(size_t)d->W*d->H; std::vector<unsigned char> px(n*4); glBindFramebuffer(GL_READ_FRAMEBUFFER,0); glPixelStorei(GL_PACK_ALIGNMENT,4); glReadPixels(0,0,d->W,d->H,GL_RGBA,GL_UNSIGNED_BYTE,px.data()); for(size_t i=0;i<n;i++) for(int k=0;k<3;k++) px[i*3+k]=px[i*4+k]; px.resize(n*3);
   std::vector<unsigned char> fl(px.size()); size_t r=(size_t)d->W*3; for(int y=0;y<d->H;y++) std::memcpy(&fl[y*r],&px[(d->H-1-y)*r],r); return stbi_write_png(f.c_str(),d->W,d->H,3,fl.data(),(int)r)!=0; }
 int Renderer::width() const { return d->W; } int Renderer::height() const { return d->H; } int Renderer::drawCalls() const { return d->lastDraws; }
 }

@@ -194,7 +194,12 @@ bool UI2D::init(const std::string& assetDir,const std::string& shaderDir){
   Impl& I=*d; I.dir=assetDir;
   auto vs=readFile(shaderDir+"/ui.vert"),fs=readFile(shaderDir+"/ui.frag");
   if(vs.empty()||fs.empty()){ std::fprintf(stderr,"[ui] shaders not found in %s\n",shaderDir.c_str()); return false; }
-  GLuint a=compile(GL_VERTEX_SHADER,std::string(vs.begin(),vs.end()),"ui.vert"),b=compile(GL_FRAGMENT_SHADER,std::string(fs.begin(),fs.end()),"ui.frag");
+  auto src=[](const auto& f){ std::string t(f.begin(),f.end());
+#ifdef CE_GLES
+    size_t e=t.find('\n'); t="#version 300 es\nprecision highp float; precision highp int; precision highp sampler2D;"+t.substr(e);   // replaces the desktop #version line
+#endif
+    return t; };
+  GLuint a=compile(GL_VERTEX_SHADER,src(vs),"ui.vert"),b=compile(GL_FRAGMENT_SHADER,src(fs),"ui.frag");
   if(!a||!b) return false;
   I.prog=glCreateProgram(); glAttachShader(I.prog,a); glAttachShader(I.prog,b); glLinkProgram(I.prog); glDeleteShader(a); glDeleteShader(b);
   GLint ok=0; glGetProgramiv(I.prog,GL_LINK_STATUS,&ok);

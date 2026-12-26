@@ -19,6 +19,7 @@ public:
   float voice(const std::string& id);       // stops previous voice, ducks music; returns length seconds (0 if missing)
   void stopVoice();
   void update(float dt);
+  void suspend(bool on);                    // app in background (mobile)
 private: struct Impl; std::unique_ptr<Impl> d;
 };
 }

@@ -9,9 +9,10 @@
 #include <memory>
 struct GLFWwindow;
 namespace app {
-struct Options { std::string shot,state="",level,marker; int frames=60,w=0,h=0; bool noAudio=false,windowed=false; float yaw=1e9f,pitch=1e9f; };
+struct Options { std::string shot,state="",level,marker; int frames=60,w=0,h=0; bool noAudio=false,windowed=false,touch=false; float yaw=1e9f,pitch=1e9f; };
 enum class Screen { Main, Saves, Settings, Pause, Play, Inventory, Ending };
 struct Pad { float lx=0,ly=0,rx=0,ry=0,lt=0,rt=0; bool b[15]={}; bool on=false; };
+struct TouchPad { enum Role { None, Used, Ui, Stick, Look, Attack, Heavy, Roll, Block, Lock, Potion, Knife, Pause, Bag, Count }; struct Finger { int id; Role role; float x0,y0,x,y; }; std::vector<Finger> fingers; bool hit[Count]={},play=false,clearUi=false; float lookX=0,lookY=0,swipe=0,flick=0,promptW=0; };
 class App {
 public:
   int run(const Options&);
@@ -24,6 +25,7 @@ private:
   bool button(float x,float y,float w,float h,const std::string& label,bool enabled=true,float fs=40); void row(float x,float y,float w,const std::string& label,const std::string& value,float frac,bool& dec,bool& inc,float* drag); bool hot(float x,float y,float w,float h,bool& clicked);
   void slider(float x,float& y,float w,const char* label,float& v,float lo,float hi,float step,bool percent=true); void toggle(float x,float& y,float w,const char* label,bool& v); void cycle(float x,float& y,float w,const char* label,int& v,const std::vector<std::string>& names);
   void uiSfx(const char* n,float v=1){ audio.sfx(n,v); }
+  void pollTouch(float dt); void applyTouch(); void touchHud(); void autoQuality(float dt); TouchPad touch; float slowT=0,fastT=0;
   Options opt; GLFWwindow* win=nullptr; int fbW=1280,fbH=720,winW=1280,winH=720; ce::Renderer renderer; ce::UI2D ui; ce::Audio audio; std::unique_ptr<View> view; cs::Game game; Settings cfg;
   Screen screen=Screen::Main,settingsBack=Screen::Main; bool quit=false,newGameSlots=false; int slot=0,confirm=-1,confirmKind=0; float time=0,acc=0,alpha=1,menuAnim=0,endT=0;
   std::future<world::Level> building; bool isBuilding=false; float loadT=0;

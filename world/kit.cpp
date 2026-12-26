@@ -1,5 +1,17 @@
 #include "kit.h"
+#include <map>
+#include <tuple>
+#include <unordered_map>
 namespace world {
+bool lowPoly=false;
+void setLowPoly(bool on){ lowPoly=on; }
+// Vertex clustering: bevels and trims smaller than a cell collapse, flat faces and hard edges survive (normals are part of the key).
+static ModelData simplify(const ModelData& in,float cell){ ModelData out;
+  for(auto& p:in.parts){ if(p.material=="fire"){ out.part(p.material)=p.mesh; continue; } MeshData& o=out.part(p.material); std::map<std::tuple<int,int,int,int>,uint32_t> key; std::vector<uint32_t> map(p.mesh.v.size()); auto q=[&](float x){ return (int)std::lround(x/cell); };
+    for(size_t i=0;i<p.mesh.v.size();i++){ auto& v=p.mesh.v[i]; int n=(int)std::lround(v.normal.x*1.05f)*49+(int)std::lround(v.normal.y*1.05f)*7+(int)std::lround(v.normal.z*1.05f); auto k=std::make_tuple(q(v.pos.x),q(v.pos.y),q(v.pos.z),n); auto it=key.find(k); if(it==key.end()){ it=key.emplace(k,(uint32_t)o.v.size()).first; o.v.push_back(v); } map[i]=it->second; }
+    for(size_t i=0;i+2<p.mesh.i.size();i+=3){ uint32_t a=map[p.mesh.i[i]],b=map[p.mesh.i[i+1]],c=map[p.mesh.i[i+2]]; if(a==b||b==c||a==c) continue; if(length(cross(o.v[b].pos-o.v[a].pos,o.v[c].pos-o.v[a].pos))<cell*cell*0.02f) continue; o.i.insert(o.i.end(),{a,b,c}); } }
+  return out; }
+static const ModelData& propModel(const std::string& n,float cell){ static thread_local std::map<std::pair<std::string,int>,ModelData> c; auto& m=c[{n,(int)(cell*1000)}]; if(m.parts.empty()) m=cell>0?simplify(models::makeProp(n),cell):models::makeProp(n); return m; }
 static void quad(MeshData& m,Vec3 a,Vec3 b,Vec3 c,Vec3 d,Vec3 n,Vec3 u,Vec3 v){
   uint32_t k=(uint32_t)m.v.size(); float w=dot(cross(n,u),v)>=0?1.f:-1.f;
   for(Vec3 p:{a,b,c,d}) m.v.push_back({p,n,{u.x,u.y,u.z,w},{dot(p,u),dot(p,v)}});
@@ -113,7 +125,8 @@ void Kit::terrain(const std::string& mat,float x0,float z0,float x1,float z1,int
   for(int j=0;j<n;j++)for(int i=0;i<n;i++){ uint32_t a=s+j*(n+1)+i,b=a+1,c=a+n+1,d=c+1; m.i.insert(m.i.end(),{a,c,b,b,c,d}); }
 }
 void Kit::prop(const std::string& name,Vec3 p,float yaw,float sc,bool solid){
-  L.geometry.append(models::makeProp(name),Mat4::translate(p)*Mat4::rotY(yaw)*Mat4::scale(sc));
+  float cell=0; if(lowPoly){ Vec3 e=models::propHalfExtents(name); cell=std::max({e.x,e.y,e.z})>2.5f?0.13f:name=="window_arch"?0.12f:0.06f; if(L.id=="menu") cell=std::max({e.x,e.y,e.z})>2.5f||name=="tree"?0.5f:0.02f; }
+  L.geometry.append(propModel(name,cell),Mat4::translate(p)*Mat4::rotY(yaw)*Mat4::scale(sc));
   Vec3 h=models::propHalfExtents(name)*sc; if(solid&&h.x>0) blocker(p+Vec3{0,h.y,0},h,yaw);
 }
 void Kit::torch(Vec3 p,float yaw,float pw){ prop("torch",p,yaw,1,false); PointLight l; l.pos=p+yawDir(yaw)*0.7f+Vec3{0,0.8f,0}; l.intensity=22*pw; l.radius=14*std::sqrt(pw); L.lights.push_back(l); }

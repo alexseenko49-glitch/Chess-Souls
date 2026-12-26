@@ -27,6 +27,7 @@ struct Kit {
   void marker(const std::string& id,Vec3 p,float yaw=0,Vec3 half={0,0,0}){ L.markers.push_back({id,p,yaw,half}); }
   void gate(const std::string& id,const std::string& prop,Vec3 p,float yaw);
 };
+extern bool lowPoly;                       // mobile: distant detail of props is collapsed
 void addBox(ModelData& m,const std::string& mat,Vec3 c,Vec3 half,float yaw=0,float bevel=0);
 float noise2(float x,float y); float fbm(float x,float y,int oct=5);
 }

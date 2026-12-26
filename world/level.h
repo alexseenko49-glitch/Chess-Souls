@@ -16,4 +16,5 @@ struct Level { std::string id, title; ModelData geometry; std::vector<Collider> 
   const Marker* find(const std::string& id) const { for(auto&m:markers) if(m.id==id) return &m; return nullptr; } };
 // ids: "menu" "tower" "bishop_city" "knight_queen" "king_city"
 Level build(const std::string& id);
+void setLowPoly(bool on);   // call before build: simplified props for mobile GPUs
 }

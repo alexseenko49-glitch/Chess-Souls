@@ -1,4 +1,5 @@
 #include "settings.h"
+#include "platform.h"
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
@@ -12,13 +13,14 @@
 namespace fs=std::filesystem;
 namespace app {
 static fs::path base,data;
-template<class F> static void fields(F f,Settings& s){ f("master",s.master); f("music",s.music); f("sfx",s.sfx); f("voice",s.voice); f("resW",s.resW); f("resH",s.resH); f("fullscreen",s.fullscreen); f("vsync",s.vsync); f("shadow",s.shadow); f("ssao",s.ssao); f("bloom",s.bloom); f("volumetric",s.volumetric); f("scale",s.scale); f("brightness",s.brightness); f("sens",s.sens); f("shake",s.shake); f("invertY",s.invertY); }
+template<class F> static void fields(F f,Settings& s){ f("master",s.master); f("music",s.music); f("sfx",s.sfx); f("voice",s.voice); f("resW",s.resW); f("resH",s.resH); f("fullscreen",s.fullscreen); f("vsync",s.vsync); f("shadow",s.shadow); f("ssao",s.ssao); f("bloom",s.bloom); f("volumetric",s.volumetric); f("scale",s.scale); f("brightness",s.brightness); f("sens",s.sens); f("shake",s.shake); f("invertY",s.invertY); f("autoScale",s.autoScale); }
 bool Settings::load(const fs::path& p){ std::ifstream f(p); if(!f) return false; std::string line; while(std::getline(f,line)){ std::istringstream is(line); std::string k; is>>k; fields([&](const char* n,auto& v){ if(k==n){ auto t=v; if(is>>t) v=t; } },*this); }
-  auto c=[](float& v,float a,float b){ if(!(v>=a)) v=a; if(v>b) v=b; }; c(master,0,1); c(music,0,1); c(sfx,0,1); c(voice,0,1); c(scale,0.5f,1.5f); c(brightness,0.6f,1.6f); c(sens,0.2f,3); c(shake,0,1.5f); shadow=std::clamp(shadow,0,3); resW=std::clamp(resW,640,7680); resH=std::clamp(resH,360,4320); return true; }
+  auto c=[](float& v,float a,float b){ if(!(v>=a)) v=a; if(v>b) v=b; }; c(master,0,1); c(music,0,1); c(sfx,0,1); c(voice,0,1); c(scale,touchMode?0.35f:0.5f,1.5f); c(brightness,0.6f,1.6f); c(sens,0.2f,3); c(shake,0,1.5f); shadow=std::clamp(shadow,0,3); resW=std::clamp(resW,640,7680); resH=std::clamp(resH,360,4320); return true; }
 bool Settings::save(const fs::path& p) const { std::ofstream f(p); if(!f) return false; fields([&](const char* n,auto& v){ f<<n<<" "<<v<<"\n"; },const_cast<Settings&>(*this)); return (bool)f; }
-ce::GfxSettings Settings::gfx() const { ce::GfxSettings g; g.shadowQuality=shadow; g.ssao=ssao; g.bloom=bloom; g.volumetric=volumetric; g.renderScale=scale; g.brightness=brightness; return g; }
+ce::GfxSettings Settings::gfx() const { ce::GfxSettings g; g.shadowQuality=shadow; g.ssao=ssao; g.bloom=bloom; g.volumetric=volumetric; g.renderScale=scale; g.brightness=brightness; if(touchMode) g.maxLights=shadow>=2?16:10; return g; }
 std::string utf8(const fs::path& p){ auto u=p.u8string(); return std::string(u.begin(),u.end()); }
 void initPaths(){
+  if(!platformData.empty()){ base=platformData; std::error_code e; fs::current_path(base,e); return; }
 #ifdef _WIN32
   wchar_t b[32768]; DWORD n=GetModuleFileNameW(nullptr,b,32768); base=n?fs::path(std::wstring(b,n)).parent_path():fs::current_path();
 #else
