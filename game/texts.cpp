@@ -32,12 +32,13 @@ std::string levelTitle(const std::string& id){
   if(id=="tower") return "Заброшенная башня"; if(id=="bishop_city") return "Bishop City"; if(id=="knight_queen") return "Башня Коня и Башня Ферзя";
   if(id=="king_city") return "King City, столица"; return "Chess Souls"; }
 const std::vector<BossDef>& bossDefs(){ static const std::vector<BossDef> d={
-{"rook","boss_rook","arena_rook","Чёрная Ладья, Страж Замка",Piece::Rook,16,1000,"rook_boss_intro","rook_boss_death","arena_gate","city_gate",100,5.0f,1.0f},
+{"rook","boss_rook","arena_rook","Чёрная Ладья, Страж Замка",Piece::Rook,16,1000,"rook_boss_intro","rook_boss_death","arena_gate","city_gate",100,5.0f,0.85f},
 {"bishop","boss_bishop","arena_bishop","Чёрный Слон, Похититель башни Bishko",Piece::Bishop,14,3000,"bishop_boss_intro","bishop_boss_death","arena_gate","exit_gate",120,5.5f,1.1f},
-{"knight","boss_knight","arena_knight","Чёрный Конь, Гроза Мостов",Piece::Knight,13,5000,"knight_boss_intro","knight_boss_death","arena_gate_knight","gate_knight",250,6.0f,1.2f},
-{"queen","boss_queen","arena_queen","Чёрный Ферзь, Владыка Доски",Piece::Queen,16,8000,"queen_boss_intro","queen_boss_death","arena_gate_queen","gate_queen",300,6.5f,1.45f},
-{"king","boss_king","arena_king","Чёрный Король",Piece::King,18,10000,"king_boss_intro","king_boss_death","arena_gate","",500,5.5f,1.6f}}; return d; }
+{"knight","boss_knight","arena_knight","Чёрный Конь, Гроза Мостов",Piece::Knight,13,5000,"knight_boss_intro","knight_boss_death","arena_gate_knight","gate_knight",250,6.0f,0.85f},
+{"queen","boss_queen","arena_queen","Чёрный Ферзь, Владыка Доски",Piece::Queen,16,8000,"queen_boss_intro","queen_boss_death","arena_gate_queen","gate_queen",300,6.5f,1.4f},
+{"king","boss_king","arena_king","Чёрный Король",Piece::King,18,10000,"king_boss_intro","king_boss_death","arena_gate","",500,5.5f,1.4f}}; return d; }
 const BossDef* bossDef(const std::string& m){ for(auto&d:bossDefs()) if(m==d.marker||m==d.key) return &d; return nullptr; }
+float lyingAngle(Piece p){ return p==Piece::Bishop?1.69f:p==Piece::Knight?1.545f:p==Piece::Rook?1.62f:1.645f; }
 const char* actName(Act a){ switch(a){ case Act::Stomp:return "stomp"; case Act::TiltSlam:return "tiltslam"; case Act::Sweep:return "sweep"; case Act::Ram:return "taran"; case Act::Ricochet:return "ricochet";
   case Act::DiagonalWind:return "diagonal_wind"; case Act::SuperAttack:return "super_attack"; case Act::Jump:return "jump"; case Act::TripleJump:return "triple_jump"; case Act::ExtremeRam:return "extreme_ram";
   case Act::SuperJump:return "super_jump"; case Act::Summon:return "summon"; case Act::Whirlwind:return "whirlwind"; default:return ""; } }

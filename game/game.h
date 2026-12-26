@@ -36,7 +36,7 @@ std::string levelTitle(const std::string& id);
 enum class PS { Waking, Move, Roll, Attack, Charge, Heavy, Drink, Throw, Stagger, Down, Lifted, Flung, Dead };
 struct Player {
   Vec3 pos,prev,vel; float yaw=0,prevYaw=0,hp=100,stamina=100; PS st=PS::Move; float t=0; bool grounded=true;
-  float iframes=0,staminaDelay=0,charge=0,flash=0,hpTrail=100,softLand=0,comboWindow=0,hop=0,hopAmp=0,squash=0; int combo=0; bool queued=false,struck=false,blocking=false;
+  float iframes=0,staminaDelay=0,charge=0,flash=0,hpTrail=100,softLand=0,comboWindow=0,hop=0,hopAmp=0,squash=0; int combo=0; bool queued=false,struck=false,blocking=false,hurled=false;
   float liftY=0; Vec3 rollDir; int lock=-1; float hitstop=0;
 };
 enum class Role { Citizen, Merchant, Guard, Minion, Boss };
@@ -45,7 +45,7 @@ const char* actName(Act);
 struct Actor {
   int id=0; std::string key,name; Role role=Role::Citizen; Piece piece=Piece::Pawn; bool white=false,boss=false; float height=1.6f,radius=0.4f;
   Vec3 pos,prev,vel,home; float yaw=0,prevYaw=0,homeYaw=0,hp=1,maxHp=1,hpTrail=1; Act act=Act::Wander; int phase=0; float t=0,timer=0;
-  Vec3 dir,target; int count=0,variant=0; bool struck=false,hidden=false,alerted=false,remove=false; std::string weapon; // axe / stone_sword / ""
+  Vec3 dir,target; int count=0,variant=0; bool struck=false,landed=false,hidden=false,alerted=false,remove=false; std::string weapon; // axe / stone_sword / ""
   float lean=0,roll=0,squash=0,hop=0,hopPhase=0,topple=0,toppleDir=0,flash=0,dissolve=0,swing=-1,damage=0,speed=0,groundY=0; int swingKind=0;
   bool alive() const { return hp>0&&!hidden&&act!=Act::Dying&&act!=Act::Dead; }
 };
@@ -60,7 +60,7 @@ struct ShopItem { std::string id,name,desc; int price=0; bool available=true; };
 struct Shop { std::string title,owner; std::vector<ShopItem> items; int sel=0; bool shrine=false; };
 struct Subtitle { std::string speaker,text; float t=0,len=0; };
 struct AbilityStat { int used=0,hit=0,avoided=0; };
-struct CamState { Vec3 pos,target,prevPos,prevTarget; float yaw=0,pitch=0.25f,dist=4.6f,fov=radians(60); };
+struct CamState { Vec3 pos,target,prevPos,prevTarget; float yaw=0,pitch=0.25f,dist=4.6f,fov=radians(60),look=-0.25f,framed=0,orbit=0,side=1,move=0; };
 
 class Game {
 public:
@@ -88,36 +88,37 @@ public:
   float fade=1,fadeTarget=0,time=0,deathT=0,bannerT=0,hurtFx=0; std::string banner; bool dead=false,menuMode=false,cinematic=false,won=false,invertY=false;
   int bossId=-1; std::map<std::string,AbilityStat> stats; int damageTaken=0;
   // --- test hooks
-  void debugArm(int weapon,int trophies,bool armor); bool debugStartBoss(const std::string& marker); bool god=false; int forceAbility=-1;
+  void debugArm(int weapon,int trophies,bool armor); bool debugStartBoss(const std::string& marker); void debugKill(){ die(); } void debugKillBoss(){ if(Actor* a=actor(bossId)){ a->hp=0; kill(*a); } } bool god=false; int forceAbility=-1;
   bool debugForce(Act a,int phase=0);
 private:
-  friend struct BossBrain;
-  bool needLevel=false; float loadGrace=0; std::vector<Event> events; unsigned rng=12345; std::string music; int nextId=1; std::string pendingLevel; float transT=-1; Vec3 clampC,clampH; float clampYaw=0; bool clampOn=false;
-  float victoryT=-1; std::vector<std::function<void()>> later; const Actor* focus=nullptr;
+  bool needLevel=false; std::vector<Event> events; unsigned rng=12345; std::string music; bool skipReq=false; float introT=0; int nextId=1; std::string pendingLevel; float transT=-1; Vec3 clampC,clampH; float clampYaw=0; bool clampOn=false;
+  float victoryT=-1; std::vector<std::function<void()>> later;
   float rnd(); float rnd(float a,float b){return a+(b-a)*rnd();}
+  void emit(Event::Type,const std::string& id=""); void levelMusic(); void die(); void spawnGuard(const world::Marker&);
   void sfx(const std::string&,float v=1,float p=1); void sfxAt(const std::string&,Vec3,float v=1,float p=1,float r=30);
   void fx(const std::string&,Vec3,float amount=1,float size=1,Vec3 dir={0,1,0}); void shake(float,Vec3 at);
   void toast(const std::string&); void showBanner(const std::string&); void say(const std::string& voice); void sayText(const std::string& who,const std::string& text);
   void setMusic(const std::string&); void save(); void flag(const std::string& f,bool doSave=true);
   // level
   void spawnAll(); void spawnPlayer(); void respawn(); int gate(const std::string& id) const; void openGate(const std::string& id,bool open,bool instant=false); void showDyn(const std::string& id,bool on);
-  Actor& spawn(const std::string& key,Role,Piece,float height,const world::Marker&); void placeCorpse(const Corpse&,bool addVisual);
+  Actor& spawn(const std::string& key,Role,Piece,float height,const world::Marker&);
   void updateFlow(float dt); void updateDyn(float dt); void triggers(); void go(const std::string& lvl);
   bool inside(const world::Marker&,Vec3 p,float shrink=0) const;
   // interaction
   struct Target { int kind=0; std::string id; int actor=-1; Vec3 pos; }; Target nearest() const; void interact(); void talk(Actor&);
   void openDialog(const std::string& speaker,const std::string& text,std::vector<std::string> opts,std::function<void(int)> on);
-  void openShop(const std::string& owner); void openShrine(const std::string& id); void buy(int i); void updateUi(const Input&); void rest(const std::string& id);
+  void openShop(const std::string& owner); void buy(int i); void updateUi(const Input&); void rest(const std::string& id);
   // combat
   void updatePlayer(float dt,const Input&); void playerStrike(float mult,float reach,float arc); void hurtActor(Actor&,float dmg,Vec3 from); void kill(Actor&);
   enum Hurt { Missed, Blocked, Hit }; Hurt hurtPlayer(float dmg,Vec3 from,float knock,bool heavy,const char* ability=nullptr);
   void updateActor(Actor&,float dt); void updateCitizen(Actor&,float dt); void updateGuard(Actor&,float dt); void updateBoss(Actor&,float dt); void updateProjectiles(float dt); void updateCamera(float dt,const Input&);
-  void startFight(Actor&,const world::Marker& arena); void resetFight(); void bossDown(Actor&); void bossDefeated(Actor&); void hopMove(Actor&,Vec3 to,float speed,float dt,float turn=5);
+  void startFight(Actor&,const world::Marker& arena); void bossDefeated(Actor&); void hopMove(Actor&,Vec3 to,float speed,float dt,float turn=5);
   void landShock(Vec3 p,float maxR,float dmg); void dropCoins(Vec3 p,int amount); void pickTarget(int dir);
-  float chooseTopple(const Actor&); std::vector<Collider> corpseColliders(Vec3 pos,float dir,Piece p,float h) const;
+  float chooseTopple(const Actor&); void beginAct(Actor&,Act); void endAct(Actor&,float recover,Act next=Act::Recover); bool dash(Actor&,float speed,float dt,float dmg,const char* ability,Vec3* n=nullptr); bool slide(Actor&,Vec3 d,Vec3* n=nullptr); void slam(Actor&,float radius,float dmg,const char* ability); void updateMinion(Actor&,float dt); void breakCrate(Crate&); Vec3 aimBounce(const Actor&,Vec3 dir,Vec3 n,float maxTurn); void chooseAct(Actor&); void smallMove(Actor&,Vec3 dir,float speed,float dt); std::vector<Collider> corpseColliders(Vec3 pos,float dir,Piece p,float h) const;
 };
 struct BossDef { const char *key,*marker,*arena,*name; Piece piece; float height,hp; const char *intro,*death,*gateIn,*gateOut; int coins; float speed,power; };
 const std::vector<BossDef>& bossDefs(); const BossDef* bossDef(const std::string& marker);
+float lyingAngle(Piece);   // rests on the base rim and the head
 const char* voiceText(const std::string& id); const char* voiceSpeaker(const std::string& id);
 
 // --- procedural animation (pose.cpp); alpha = blend between the previous and the current step

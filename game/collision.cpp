@@ -86,11 +86,11 @@ MoveResult CollisionWorld::move(Vec3& p,Vec3& vel,Vec3 extra,float dt,float r,fl
     if(ny<=g||(grounded&&g>oldY-0.35f)){ p.y=g; res.landSpeed=-vel.y; vel.y=0; res.grounded=true; } else p.y=ny; }
   return res; }
 float CollisionWorld::cast(Vec3 from,Vec3 dir,float maxDist,float radius) const {
-  std::vector<const Collider*> cand; Vec3 e=from+dir*maxDist;
+  std::vector<std::pair<const Collider*,float>> cand; Vec3 e=from+dir*maxDist;
   each(std::min(from.x,e.x)-radius,std::min(from.z,e.z)-radius,std::max(from.x,e.x)+radius,std::max(from.z,e.z)+radius,
-    [&](const Collider& c){ if(!inside(c,from,radius)) cand.push_back(&c); });
+    [&](const Collider& c){ if(!inside(c,from,radius)) cand.push_back({&c,radius}); else if(!inside(c,from,0.02f)) cand.push_back({&c,0.02f}); });
   const float ds=std::max(0.08f,radius*0.6f);
-  for(float t=ds;t<maxDist+ds;t+=ds){ float tt=std::min(t,maxDist); Vec3 p=from+dir*tt; for(auto* c:cand) if(inside(*c,p,radius)) return std::max(0.f,tt-ds); }
+  for(float t=ds;t<maxDist+ds;t+=ds){ float tt=std::min(t,maxDist); Vec3 p=from+dir*tt; for(auto& c:cand) if(inside(*c.first,p,c.second)) return std::max(0.f,tt-ds); }
   return maxDist; }
 bool CollisionWorld::walk(Vec3& p,float x,float z,float r,float h,float maxDrop) const {
   Vec3 d{x-p.x,0,z-p.z}; int n=std::max(1,(int)std::ceil(lengthXZ(d)/0.2f)); Vec3 q=p;
