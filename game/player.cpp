@@ -22,10 +22,10 @@ void Game::dropCoins(Vec3 p,int amount){ int n=std::clamp(amount/5,1,24); for(in
 Game::Hurt Game::hurtPlayer(float dmg,Vec3 from,float knock,bool heavy,const char* ab){
   Player& p=player; if(dead||victoryT>=0||p.iframes>0||transT>=0) return Missed; Vec3 d=flat(p.pos-from); if(lengthXZ(d)<0.1f) d=-yawDir(p.yaw);
   if(prog.armor) dmg*=0.65f; Hurt r=Hit;
-  if(p.blocking&&dot(yawDir(p.yaw),d)<0.2f){ r=Blocked; p.stamina-=dmg*(heavy?1.0f:0.7f); p.staminaDelay=0.8f; dmg*=heavy?0.55f:0.2f; sfxAt("block",p.pos); fx("sparks",p.pos+Vec3{0,1,0}-d*0.5f,1.5f); if(p.stamina<=0){ p.stamina=0; p.st=PS::Stagger; p.t=0; } p.vel=d*knock*0.4f; }
+  if(p.blocking&&dot(yawDir(p.yaw),d)<0.2f){ r=Blocked; p.stamina-=dmg*(heavy?1.0f:0.7f)*STAMINA_USE; p.staminaDelay=0.8f; dmg*=heavy?0.55f:0.2f; sfxAt("block",p.pos); fx("sparks",p.pos+Vec3{0,1,0}-d*0.5f,1.5f); if(p.stamina<=0){ p.stamina=0; p.st=PS::Stagger; p.t=0; } p.vel=d*knock*0.4f; }
   else { sfxAt(heavy?"hit_stone":"hit",p.pos); fx("blood",p.pos+Vec3{0,0.9f,0},heavy?2.f:1.f); }
   if(ab){ stats[ab].hit++; for(auto& a:actors) if(a.id==bossId) a.landed=true; }
-  damageTaken+=(int)dmg; if(!god) p.hp-=dmg; p.flash=1; hurtFx=std::min(1.f,hurtFx+0.35f+dmg*0.01f);
+  float loss=dmg*DAMAGE_TAKEN; damageTaken+=(int)std::ceil(loss); if(!god) p.hp-=loss; p.flash=1; hurtFx=std::min(1.f,hurtFx+0.35f+dmg*0.01f);
   { emit(Event::Shake); events.back().a=clampf(dmg*0.012f,0.1f,0.8f); }
   if(p.hp<=0){ p.vel=d*knock*0.6f; die(); return r; }
   if(r==Hit){ p.t=0; p.charge=0; p.queued=false; if(heavy){ p.st=PS::Down; p.vel=d*knock+Vec3{0,5.5f,0}; p.grounded=false; p.iframes=1.5f; } else { p.st=PS::Stagger; p.vel=d*knock; p.iframes=0.55f; } }
@@ -42,7 +42,7 @@ void Game::updatePlayer(float dt,const Input& in){
   const Actor* tgt=actor(p.lock); Vec3 toT=tgt?flat(tgt->pos-p.pos):Vec3{};
   auto turn=[&](Vec3 d,float rate){ if(lengthXZ(d)>0.01f){ float dy=wrapAngle(dirYaw(d)-p.yaw); p.yaw=wrapAngle(p.yaw+clampf(dy,-rate*dt,rate*dt)); } };
   bool useStam=false; Vec3 hv{p.vel.x,0,p.vel.z}; float accel=14;
-  auto spend=[&](float s){ p.stamina-=s; p.staminaDelay=0.55f; };
+  auto spend=[&](float s){ p.stamina-=s*STAMINA_USE; p.staminaDelay=0.55f; };
   auto startAttack=[&](int c){ p.st=PS::Attack; p.t=0; p.combo=prog.weapon==0?2:c; p.struck=false; p.queued=false; spend(c==2?17.f:13.f); if(tgt) p.yaw=dirYaw(toT); else if(wl>0.2f) p.yaw=dirYaw(want); };
   auto startRoll=[&]{ p.st=PS::Roll; p.t=0; p.rollDir=wl>0.2f?flat(want):yawDir(p.yaw); p.yaw=dirYaw(p.rollDir); p.iframes=std::max(p.iframes,0.42f); spend(20); sfxAt("roll",p.pos); fx("dust",p.pos,0.6f); };
   Vec3 target{}; float g=Grav;
@@ -50,7 +50,7 @@ void Game::updatePlayer(float dt,const Input& in){
     case PS::Waking: if(p.t>4.4f||(p.t>1.5f&&(in.skip||in.roll||in.light))){ p.st=PS::Move; flag("woke"); } break;
     case PS::Move:{
       bool sprint=in.sprint&&wl>0.5f&&p.stamina>0&&ctl; p.blocking=ctl&&in.block&&!sprint&&prog.weapon>0&&p.stamina>0;
-      float sp=sprint?7.4f:p.blocking?2.4f:4.6f; target=want*sp; if(sprint){ p.stamina-=11*dt; useStam=true; if(p.stamina<=0) p.staminaDelay=1; }
+      float sp=sprint?7.4f:p.blocking?2.4f:4.6f; target=want*sp; if(sprint){ p.stamina-=11*STAMINA_USE*dt; useStam=true; if(p.stamina<=0) p.staminaDelay=1; }
       if(tgt&&!sprint) turn(toT,12); else if(wl>0.1f) turn(want,11);
       if(!ctl||!p.grounded) break;
       if(in.roll&&p.stamina>4) startRoll(); else if(in.light&&p.stamina>4) startAttack(p.comboWindow>0?(p.combo+1)%3:0);
@@ -83,12 +83,12 @@ void Game::updatePlayer(float dt,const Input& in){
   bool wasG=p.grounded; if(p.vel.y>0.01f) p.grounded=false; MoveResult mr=world.move(p.pos,p.vel,extra,dt,PR,PH,p.grounded); p.grounded=mr.grounded;
   if(clampOn){ float dx=p.pos.x-clampC.x,dz=p.pos.z-clampC.z,s=std::sin(clampYaw),k=std::cos(clampYaw),lx=clampf(dx*k-dz*s,-clampH.x+PR,clampH.x-PR),lz=clampf(dx*s+dz*k,-clampH.z+PR,clampH.z-PR); p.pos.x=clampC.x+lx*k+lz*s; p.pos.z=clampC.z-lx*s+lz*k; }
   if(mr.grounded&&!wasG){ float v=mr.landSpeed; if(v>5){ sfxAt("land",p.pos,clampf(v/14,0.3f,1)); fx("dust",p.pos,clampf(v/12,0.4f,2)); p.squash=-clampf(v*0.02f,0.05f,0.35f); }
-    if(p.st==PS::Flung){ bool soft=p.softLand>0; p.st=soft||!p.hurled?PS::Move:PS::Down; p.t=0.5f; if(p.hurled){ p.hurled=false; float s=p.iframes; p.iframes=0; float dmg=soft?8.f:46.f; if(soft) toast("Падение смягчено"); if(!god) p.hp-=dmg*(prog.armor?0.65f:1); damageTaken+=(int)dmg; hurtFx=soft?0.2f:0.8f; sfxAt(soft?"roll":"hit_stone",p.pos); p.iframes=std::max(s,0.8f); if(p.hp<=0){ die(); } else if(soft){ p.st=PS::Roll; p.t=0.15f; p.rollDir=lengthXZ(hv)>0.5f?flat(hv):yawDir(p.yaw); } } } }
+    if(p.st==PS::Flung){ bool soft=p.softLand>0; p.st=soft||!p.hurled?PS::Move:PS::Down; p.t=0.5f; if(p.hurled){ p.hurled=false; float s=p.iframes; p.iframes=0; float dmg=(soft?8.f:46.f)*DAMAGE_TAKEN; if(soft) toast("Падение смягчено"); if(!god) p.hp-=dmg*(prog.armor?0.65f:1); damageTaken+=(int)dmg; hurtFx=soft?0.2f:0.8f; sfxAt(soft?"roll":"hit_stone",p.pos); p.iframes=std::max(s,0.8f); if(p.hp<=0){ die(); } else if(soft){ p.st=PS::Roll; p.t=0.15f; p.rollDir=lengthXZ(hv)>0.5f?flat(hv):yawDir(p.yaw); } } } }
   float sp=lengthXZ(p.vel); bool walk=p.grounded&&p.st==PS::Move&&sp>0.6f; if(walk){ float o=p.hop; p.hop+=dt*(5.5f+sp*0.75f); p.hopAmp=lerp(p.hopAmp,sp>5.5f?0.2f:0.12f,0.2f); if((int)(o/PI)!=(int)(p.hop/PI)){ sfxAt("step",p.pos,sp>5.5f?0.55f:0.35f,rnd(0.9f,1.1f)); p.squash=-0.07f; if(sp>5.5f) fx("dust",p.pos,0.25f); } } else p.hopAmp=lerp(p.hopAmp,0,0.2f); }
 
 void Game::updateProjectiles(float dt){
   for(size_t i=0;i<knives.size();){ auto& k=knives[i]; k.t+=dt; bool rm=k.t>4; if(!k.stuck){ k.vel.y-=5*dt; Vec3 np=k.pos+k.vel*dt; bool hit=false;
-      for(auto& a:actors) if(a.alive()&&a.act!=Act::Intro&&a.role!=Role::Citizen&&a.role!=Role::Merchant){ float y=np.y-a.pos.y-a.hop; if(y>-0.2f&&y<a.height&&lengthXZ(np-a.pos)<a.radius*0.75f+0.25f){ hurtActor(a,18+weaponDamage()*0.55f,k.pos); hit=true; break; } }
+      for(auto& a:actors) if(a.alive()&&a.act!=Act::Intro&&a.role!=Role::Citizen&&a.role!=Role::Merchant){ float y=np.y-a.pos.y-a.hop; if(y>-0.2f&&y<a.height&&lengthXZ(np-a.pos)<a.radius*0.75f+0.25f){ hurtActor(a,18+weaponDamage()*0.55f/(prog.weapon>0?SWORD_POWER:1.f),k.pos); hit=true; break; } }
       if(hit){ rm=true; } else { float l=length(k.vel)*dt; if(world.cast(k.pos,normalize(k.vel),l,0.06f)<l*0.95f){ k.stuck=true; k.t=1; sfxAt("block",k.pos,0.4f,1.6f); fx("sparks",k.pos,0.5f); } else k.pos=np; } }
     if(rm) knives.erase(knives.begin()+i); else i++; }
   for(size_t i=0;i<pickups.size();){ auto& c=pickups[i]; c.t+=dt; bool rm=false; if(!c.item){ Vec3 d=player.pos+Vec3{0,0.7f,0}-c.pos; float l=length(d);

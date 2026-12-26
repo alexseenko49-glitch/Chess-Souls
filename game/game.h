@@ -11,6 +11,7 @@ namespace cs {
 using models::Piece;
 constexpr float DT=1.f/60.f;
 
+constexpr float DAMAGE_TAKEN=0.5f,STAMINA_USE=0.5f,SWORD_POWER=1.5f;   // the pawn's balance knobs
 struct Input {                                   // edges are consumed by one fixed step
   float mx=0,my=0;                               // move: right, forward (camera relative)
   float lookX=0,lookY=0;                         // radians this step

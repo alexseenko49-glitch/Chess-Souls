@@ -162,7 +162,7 @@ void Game::openShop(const std::string& owner){
   auto potI=[&]{ add("potion","Зелье восстановления","Возвращает 55 здоровья. Сейчас: "+std::to_string(prog.potions)+" из "+std::to_string(prog.maxPotions),25,prog.potions<prog.maxPotions); };
   auto flask=[&]{ add("flask","Дополнительный флакон","Позволяет носить на одно зелье больше",90,!has("flask_"+owner)); };
   if(owner=="merchant_rook"){ s.title="Ножи Ладьи"; knifeI(); }
-  else if(owner=="merchant_bishop"){ s.title="Лавка Белого Слона"; add("armor","Пешечный доспех","Снижает получаемый урон на 35%",250,!prog.armor); add("steel","Стальной меч","Базовый урон 75 вместо "+std::to_string(prog.weapon<=1?25:34),300,prog.weapon<3); potI(); flask(); knifeI(); }
+  else if(owner=="merchant_bishop"){ s.title="Лавка Белого Слона"; add("armor","Пешечный доспех","Снижает получаемый урон на 35%",250,!prog.armor); add("steel","Стальной меч","Базовый урон "+std::to_string((int)std::lround(75*SWORD_POWER))+" вместо "+std::to_string((int)std::lround((prog.weapon<=1?25:34)*SWORD_POWER)),300,prog.weapon<3); potI(); flask(); knifeI(); }
   else if(owner=="merchant_pawn"){ s.title="Лавка Пешки"; potI(); flask(); knifeI(); }
   else { s.shrine=true; s.title="Святилище часов"; if(prog.weapon>0) add("sharp","Заточить меч","Урон +8%. Ступень "+std::to_string(prog.sharp)+" из 5",upgradePrice("sharp"),prog.sharp<5); add("vigor","Закалить камень","Здоровье +15. Ступень "+std::to_string(prog.vigor)+" из 3",upgradePrice("vigor"),prog.vigor<3); }
   shop=s; shopOpen=true; }
@@ -197,7 +197,7 @@ const Actor* Game::boss() const { return actor(bossId); }
 Actor* Game::actor(int id){ if(id>=0) for(auto& a:actors) if(a.id==id) return &a; return nullptr; }
 const Actor* Game::actor(int id) const { return const_cast<Game*>(this)->actor(id); }
 const Actor* Game::find(const std::string& k) const { for(auto& a:actors) if(a.key==k&&!a.remove) return &a; return nullptr; }
-float Game::weaponDamage() const { static const float w[]={7,25,34,75}; return w[prog.weapon]*(1+0.08f*prog.sharp)*(1+0.06f*prog.trophies); }
+float Game::weaponDamage() const { static const float w[]={7,25,34,75}; return w[prog.weapon]*(prog.weapon>0?SWORD_POWER:1.f)*(1+0.08f*prog.sharp)*(1+0.06f*prog.trophies); }
 const char* Game::weaponModel() const { static const char* m[]={"","broken_sword","stone_sword","steel_sword"}; return m[prog.weapon]; }
 std::string Game::weaponName() const { static const char* m[]={"Без оружия","Сломанный каменный меч","Каменный меч","Стальной меч"}; return m[prog.weapon]; }
 void Game::debugArm(int w,int tr,bool ar){ prog.weapon=w; prog.trophies=tr; prog.armor=ar; player.hp=player.hpTrail=maxHp(); prog.potions=prog.maxPotions; prog.flags.insert("woke"); player.st=PS::Move; }
