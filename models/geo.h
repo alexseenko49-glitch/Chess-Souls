@@ -14,6 +14,7 @@ Vec3 v3(const Vec4& t);
 void tri(MeshData& m,const Vertex& a,const Vertex& b,const Vertex& c);       // auto-oriented by the vertex normals
 void quad(MeshData& m,const Vertex& a,const Vertex& b,const Vertex& c,const Vertex& d);
 void flatQuad(MeshData& m,Vec3 a,Vec3 b,Vec3 c,Vec3 d);                      // CCW, metre uv
+struct LightBoxes { LightBoxes(); ~LightBoxes(); };                            // while alive: thin boxes unbevelled, others only bevelled along their long edges
 MeshData box(Vec3 half,float bevel,bool grain=false,Vec2 uvOff={});         // centred. grain: u runs along the longest axis
 // ---- profiles and lathe
 struct Pt { float r,y; };

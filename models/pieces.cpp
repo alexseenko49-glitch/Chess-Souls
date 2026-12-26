@@ -8,7 +8,7 @@ namespace models {
 float pieceRadius(Piece p){ switch(p){ case Piece::Pawn: return .27f; case Piece::Rook: return .285f; case Piece::Knight: return .27f; case Piece::Bishop: return .235f; case Piece::Queen: return .215f; default: return .2f; } }
 namespace {
 struct Lod { int segs; float fillet,tol; int steps; };
-Lod lod(int d){ return d>=2?Lod{96,.007f,.00045f,16}:d==1?Lod{40,.006f,.0016f,9}:Lod{18,0,.0055f,6}; }
+Lod lod(int d){ return d>=2?Lod{88,.007f,.0006f,16}:d==1?Lod{36,.006f,.002f,9}:Lod{18,0,.0055f,6}; }
 // Classic weighted Staunton foot: plinth, big torus, fillet, then a concave sweep. Leaves the path at (nr,ny)
 void foot(Path& p,float R,float h,float nr,float ny){
   p.m(0,0).l(R*.96f,0).l(R,h*.05f).l(R,h*.24f).l(R*.955f,h*.29f).l(R*.955f,h*.34f)
@@ -46,46 +46,40 @@ struct Curve { std::vector<Vec2> p; std::vector<float> L; // z,y polyline sample
     L.push_back(0); for(size_t i=1;i<p.size();i++) L.push_back(L.back()+std::hypot(p[i].x-p[i-1].x,p[i].y-p[i-1].y)); }
   // distance, arc length t, signed side (>0 = right of travel)
   void eval(float z,float y,float& d,float& t,float& side) const { d=1e9f; t=0; side=1; for(size_t i=0;i+1<p.size();i++){ Vec2 b=p[i+1]-p[i],a{z-p[i].x,y-p[i].y}; float l2=b.x*b.x+b.y*b.y,h=clampf((a.x*b.x+a.y*b.y)/l2,0,1),dx=a.x-b.x*h,dy=a.y-b.y*h,q=std::sqrt(dx*dx+dy*dy); if(q<d){ d=q; t=lerp(L[i],L[i+1],h); side=(b.x*a.y-b.y*a.x)>0?-1.f:1.f; } } } };
-float tri1(float x){ x-=std::floor(x); return x; }
 float knightSdf(Vec3 p,bool fine){
-  static const Curve crest({{.085f,.955f},{.015f,.958f},{-.06f,.925f},{-.128f,.845f},{-.165f,.735f},{-.180f,.61f},{-.182f,.48f},{-.176f,.35f},{-.160f,.22f}});
+  static const Curve crest({{.075f,.945f},{.010f,.962f},{-.065f,.935f},{-.140f,.860f},{-.188f,.745f},{-.208f,.61f},{-.206f,.48f},{-.190f,.35f},{-.165f,.215f}});
   float ax=std::fabs(p.x); Vec3 q{ax,p.y,p.z};
-  // body and neck
-  float d=cone(p,{0,.19f,-.005f},{0,.36f,-.012f},.176f,.158f,.98f);
-  d=sm(d,cone(p,{0,.36f,-.022f},{0,.60f,-.062f},.152f,.118f,.86f),.05f);
-  d=sm(d,cone(p,{0,.60f,-.062f},{0,.82f,-.012f},.118f,.098f,.76f),.05f);
-  d=sm(d,ell(p,{0,.40f,.062f},{.112f,.155f,.095f}),.06f);                                   // proud chest
-  d=sm(d,cone(p,{0,.62f,-.005f},{0,.74f,.035f},.078f,.075f,.74f),.05f);                     // throat
-  // head
-  float hd=cone(p,{0,.835f,.030f},{0,.695f,.205f},.088f,.052f,.80f);
-  hd=sm(hd,cone(p,{0,.880f,.055f},{0,.738f,.232f},.046f,.036f,.88f),.03f);                  // straight nose bridge
-  hd=sm(hd,ell(q,{.026f,.770f,.052f},{.052f,.088f,.082f}),.022f);                           // round jaw / cheek plates
-  hd=sm(hd,ell(q,{.012f,.696f,.222f},{.046f,.046f,.048f}),.026f);                           // muzzle block
-  hd=sm(hd,ell(q,{.036f,.716f,.244f},{.018f,.021f,.022f}),.016f);                           // nostril wings
-  hd=sm(hd,cone(q,{.052f,.882f,.062f},{.047f,.836f,.128f},.021f,.012f,1),.022f);            // brow / facial crest (no eye)
-  hd=smax(hd,-ell(q,{.093f,.752f,.146f},{.040f,.050f,.075f}),.022f);                        // hollow between cheek and muzzle
-  // chiselled lower edge of the jaw
-  hd=smax(hd,dot(p-Vec3{0,.640f,.215f},normalize(Vec3{0,-1.f,.12f})),.012f);
-  hd=smax(hd,dot(p-Vec3{0,.700f,.272f},normalize(Vec3{0,-.35f,1.f})),.018f);
-  d=sm(d,hd,.018f);
-  // ears
-  { Vec3 a{.040f,.905f,.006f},b{.054f,1.0f,.022f}; float e=cone(q,a,b,.030f,.0045f,.82f); Vec3 c=(a+b)*.5f+Vec3{.010f,-.004f,.026f}; e=smax(e,-cone(q,c-Vec3{.004f,.026f,0},c+Vec3{.002f,.030f,-.002f},.017f,.005f,.8f),.007f); d=sm(d,e,.012f); }
-  // mane: scalloped crest plate + locks carved on the neck sides
-  float cd,t,side; crest.eval(p.z,p.y,cd,t,side); const float N=13.f; float LT=crest.L.back();
-  float inner=side<0?cd:-cd;                            // >0 towards the neck
-  float ph=t/LT*N+ (fine?inner*7.f:0); float s=tri1(ph); float scal=(fine?1.f:.7f)*(.020f*std::sin(PI*std::pow(s,.75f))-.004f);
-  float along=clampf(std::min(t,LT-t)/.03f,0,1);
-  float th=.030f+.004f*std::sin(PI*s); th*=lerp(.55f,1.f,along); th+=clampf(inner,0,.1f)*.22f;
-  float outE=-inner-scal*along-.002f, inE=inner-.085f; float plate=smax(smax(outE,inE,.01f),ax-th,.012f);
-  d=sm(d,plate,.007f);
-  if(fine&&inner>-.03f&&inner<.16f&&hd>.004f){ // flowing locks: reach further down the neck, tapering
-    float reach=.135f+.02f*std::sin(ph*2.1f); float m=smooth((reach-inner)/.05f)*smooth((t-.10f)/.05f)*smooth((LT-t)/.05f)*smooth(hd/.03f); float g=s<.5f?s*2:(1-s)*2; float gr=std::pow(1-g,5.f);
-    float fs=tri1(ph*3.f+.2f); float g2=std::pow(1-(fs<.5f?fs*2:(1-fs)*2),4.f);
-    d+=m*(gr*.0085f+g2*.0022f-.0045f*g); }
+  // body and arched neck
+  float d=cone(p,{0,.17f,-.008f},{0,.31f,-.020f},.188f,.150f,.98f);
+  d=sm(d,cone(p,{0,.31f,-.020f},{0,.56f,-.078f},.150f,.128f,.84f),.05f);
+  d=sm(d,cone(p,{0,.56f,-.078f},{0,.80f,-.040f},.128f,.108f,.70f),.05f);
+  d=sm(d,ell(p,{0,.375f,.070f},{.108f,.150f,.098f}),.055f);                                 // proud chest
+  d=sm(d,cone(p,{0,.60f,-.020f},{0,.76f,.020f},.082f,.080f,.72f),.04f);                     // throat
+  // head: long straight nose, heavy round jaw, square muzzle
+  float hd=cone(p,{0,.835f,.030f},{0,.655f,.232f},.098f,.054f,.76f);
+  hd=sm(hd,cone(p,{0,.892f,.062f},{0,.703f,.274f},.047f,.036f,.92f),.026f);
+  hd=sm(hd,ell(q,{.026f,.762f,.050f},{.052f,.104f,.100f}),.020f);
+  hd=sm(hd,ell(q,{.012f,.652f,.247f},{.047f,.050f,.052f}),.024f);
+  hd=sm(hd,ell(q,{.037f,.676f,.276f},{.017f,.021f,.024f}),.014f);                           // nostril wings
+  hd=sm(hd,cone(q,{.050f,.880f,.078f},{.045f,.800f,.165f},.018f,.010f,1),.026f);            // cheek-bone crest (no eye)
+  hd=smax(hd,-ell(q,{.098f,.725f,.160f},{.046f,.060f,.085f}),.026f);                        // hollow between jaw and muzzle
+  hd=smax(hd,dot(p-Vec3{0,.603f,.235f},normalize(Vec3{0,-1.f,.10f})),.012f);
+  hd=smax(hd,dot(p-Vec3{0,.660f,.300f},normalize(Vec3{0,-.35f,1.f})),.018f);
+  d=sm(d,hd,.014f);
+  // ears: pricked leaf shapes hollowed at the front
+  { Vec3 a{.036f,.915f,.004f},b{.052f,.975f,.012f},c{.057f,1.035f,.022f}; float e=sm(cone(q,a,b,.030f,.027f,.80f),cone(q,b,c,.027f,.003f,.80f),.006f); e=smax(e,-cone(q,{.047f,.945f,.045f},{.058f,1.015f,.040f},.021f,.006f,.75f),.006f); d=sm(d,e,.010f); }
+  // mane: crest plate with rolled locks that sweep down and forward over the neck
+  float cd,t,side; crest.eval(p.z,p.y,cd,t,side); const float N=10.f; float LT=crest.L.back(); float inner=side<0?cd:-cd;  // >0 towards the neck
+  float ph=t/LT*N-std::max(inner,0.f)*(fine?7.5f:0.f); float lobe=std::pow(std::fabs(std::sin(PI*ph)),.65f);
+  float along=clampf(std::min(t,LT-t)/.04f,0,1);
+  float th=(.031f+.008f*lobe)*lerp(.55f,1.f,along)+clampf(inner,0,.1f)*.24f;
+  float outE=-inner-.018f*lobe*along-.001f,inE=inner-.10f; d=sm(d,smax(smax(smax(outE,inE,.012f),ax-th,.014f),p.z-.082f,.02f),.008f);
+  if(fine&&inner>-.03f&&inner<.18f&&hd>.004f){
+    float reach=.150f+.022f*std::sin(ph*2.1f); float m=smooth((reach-inner)/.055f)*smooth((t-.09f)/.05f)*smooth((LT-t)/.06f)*smooth(hd/.03f);
+    float strand=std::pow(std::fabs(std::sin(PI*(ph*3.f+.5f))),.8f); d-=m*(.0085f*(lobe-.62f)+.0016f*(strand-.6f)); }
   // forelock between the ears
-  { float f=cone(p,{0,.965f,.030f},{0,.900f,.098f},.022f,.008f,.85f); if(fine) f+=.0035f*std::pow(std::fabs(std::sin(p.x*110+ (p.y)*20)),6.f); d=sm(d,f,.008f); }
-  d=smax(d,.155f-p.y,.004f);
-  return d; }
+  { float f=sm(cone(p,{0,.965f,.036f},{0,.925f,.092f},.023f,.017f,.95f),cone(p,{0,.925f,.092f},{0,.858f,.136f},.017f,.004f,.95f),.01f); if(fine) f+=.0022f*std::fabs(std::sin(p.x*150)); d=sm(d,f,.006f); }
+  return smax(d,.155f-p.y,.004f); }
 
 std::vector<Pt> profile(Piece k,int detail,Path& p){ Lod q=lod(detail); p.steps=q.steps; float R=pieceRadius(k);
   switch(k){
@@ -104,14 +98,14 @@ ModelData build(Piece k,bool white,int detail,bool boss){
     body=lathe(lo,q.segs); body.append(lathe(fin,q.segs),{}); MeshData head=lathe(hi,q.segs); float th=radians(52); Vec3 L{std::cos(th),std::sin(th),0},N{-std::sin(th),std::cos(th),0},c{.020f,.765f,0}; float w=.0135f,dc=dot(N,c),dl=dot(L,c);
     MeshData o; std::vector<Vec3> cp; auto up=clip(head,-N,-(dc+w),&cp); o.append(up,{}); auto capL=[&](std::vector<Vec3> pts,Vec3 n){ MeshData t; capPoly(t,pts,n); o.append(clip(t,-L,-dl),{}); }; capL(cp,-N); cp.clear(); auto dn=clip(head,N,dc-w,&cp); o.append(dn,{}); capL(cp,N);
     cp.clear(); auto mid=clip(clip(head,N,dc+w),-N,-(dc-w)); mid=clip(mid,L,dl,&cp); std::vector<Vec3> c4; for(float s:{-1.f,1.f}){ float zmax=0; for(auto&v:cp) zmax=std::max(zmax,std::fabs(v.z)); for(float zz:{-1.f,1.f}) c4.push_back(L*dl+N*(dc+s*w)+Vec3{0,0,zz*zmax}); } o.append(mid,{}); capPoly(o,c4,L); body.append(o,{}); }
-  else if(k==Piece::Queen){ int seg=detail>=2?144:detail==1?54:27; body=lathe(prof,seg); const int n=9; 
+  else if(k==Piece::Queen){ int seg=detail>=2?126:detail==1?54:27; body=lathe(prof,seg); const int n=9; 
     warp(body,[&](Vec3 p){ float r=std::hypot(p.x,p.z); float t=smooth((p.y-.835f)/.07f)*smooth((r-.094f)/.022f); if(t<=0) return p; float a=std::atan2(p.x,p.z),w=std::fabs(std::sin(a*n*.5f)); float dip=std::pow(1-w,1.1f); float f=.052f*dip*t; float flare=1+.05f*t*(w-.4f); return Vec3{p.x*flare,p.y-f+.006f*t*w,p.z*flare}; }); }
   else body=lathe(prof,q.segs);
   if(k==Piece::Rook){ int n=boss?8:6; float gap=boss?.30f:.34f; float ri=.158f,ro=.2235f,y0=.862f;
     for(int i=0;i<n;i++){ float a=2*PI*(i+.5f)/n,ha=PI/n*(1-gap); float top=1.f; bool broken=boss&&(i==2||i==5); if(broken) top=i==2?.945f:.975f; float hh=(top-y0)/2,rm=(ri+ro)/2; MeshData b=box({ha*rm,hh,(ro-ri)/2},detail?.0065f:0.f); if(detail) b=subdivide(b,detail==2?.03f:.06f); 
       for(auto&v:b.v) v.pos+=Vec3{0,y0+hh,0}; if(broken){ b=clipCapped(b,normalize(Vec3{i==2?.55f:-.3f,1,.3f}),top-.035f); }
       warp(b,[&](Vec3 p){ float an=a+p.x/rm,r=rm+p.z; return Vec3{r*std::sin(an),p.y,r*std::cos(an)}; }); body.append(b,{}); } }
-  if(k==Piece::Knight){ float cell=detail>=2?.0088f:detail==1?.0165f:.038f; bool fine=detail>=1; MeshData h=isosurface([&](Vec3 p){return knightSdf(p,fine);},{-.215f,.13f,-.245f},{.215f,1.03f,.32f},cell); body.append(h,{}); }
+  if(k==Piece::Knight){ float cell=detail>=2?.0115f:detail==1?.0185f:.040f; bool fine=detail>=1; MeshData h=isosurface([&](Vec3 p){return knightSdf(p,fine);},{-.215f,.13f,-.255f},{.215f,1.07f,.34f},cell); body.append(h,{}); }
   if(boss&&detail) body=chipRim(body,rng,9,R,.20f*.24f);
   md.part(mat)=std::move(body);
   if(k==Piece::King){ // cross pattee

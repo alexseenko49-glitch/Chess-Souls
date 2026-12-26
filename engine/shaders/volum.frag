@@ -1,0 +1,4 @@
+in vec2 vUV; out vec4 o; uniform sampler2D uDepth; uniform mat4 uIVP; uniform vec3 uCam,uFwd,uSunDir,uSunL; uniform float uFogD,uFogH; 
+void main(){ float z=textureLod(uDepth,vUV,0.).r; vec4 h=uIVP*vec4(vec3(vUV,z)*2.-1.,1.); vec3 e=h.xyz/h.w-uCam; float L=min(length(e),130.); vec3 d=normalize(e); float mu=dot(d,uSunDir); float g=.72; float ph=(1.-g*g)/(4.*PI*pow(1.+g*g-2.*g*mu,1.5))+.035; float fw=dot(d,uFwd);
+  const int n=22; float j=ign(gl_FragCoord.xy); float s=0.,T=1.; float tp=0.; for(int i=0;i<n;i++){ float f=(float(i)+j)/float(n); float t=L*f*(.35+.65*f); float dt=t-tp; tp=t; vec3 p=uCam+d*t; float den=uFogD*exp(-max(p.y,0.)/uFogH); den*=.55+.9*vnoise3(p*.16+vec3(uTime*.12,-uTime*.03,uTime*.07)); float sh=shadowAt(cascadeOf(t*fw),p,.0002); s+=T*sh*den*dt; T*=exp(-den*dt); }
+  o=vec4(uSunL*ph*s,1.); }

@@ -10,10 +10,20 @@ void valley(Kit& k,float cx,float cz,float corridor,float floorY,float size=520)
   k.terrain("grass",cx-size/2,cz-size/2,cx+size/2,cz+size/2,110,[=](float x,float z){return h(x,z);});
   k.terrain("stone_rough",cx-size/2,cz-size/2,cx+size/2,cz+size/2,110,[=](float x,float z){ float e=2.5f,s=std::fabs(h(x+e,z)-h(x-e,z))+std::fabs(h(x,z+e)-h(x,z-e)); return h(x,z)-2.2f+clampf(s*0.75f-1.2f,0,4.6f); });
 }
+// Outside face of a hall: buttresses, string courses, lancet windows, a great window above the gate. Visual only.
+void facade(Kit& k,Vec3 c,float yaw,float w,float H,const char* mat,bool door){
+  Vec3 X{std::cos(yaw),0,-std::sin(yaw)},N=yawDir(yaw); int n=std::max(2,(int)std::round(w/8)); float st=w/n;
+  for(float y:{H*0.36f,H*0.7f,H-1.2f}) k.box(mat,c+N*0.2f+Vec3{0,y,0},{w,0.4f,0.45f},yaw,false,0.12f);
+  k.box(mat,c+N*0.15f+Vec3{0,0.9f,0}-X*((w+4.5f)/2),{(w-4.5f)/2,0.9f,0.3f},yaw,false,0.1f); k.box(mat,c+N*0.15f+Vec3{0,0.9f,0}+X*((w+4.5f)/2),{(w-4.5f)/2,0.9f,0.3f},yaw,false,0.1f);
+  for(int i=-n;i<=n;i++){ float x=i*st; if(std::fabs(x)<5) continue; Vec3 p=c+X*x; k.box(mat,p+N*0.45f+Vec3{0,H*0.18f,0},{1.1f,H*0.18f,0.75f},yaw,false,0.12f); k.box(mat,p+N*0.3f+Vec3{0,H*0.53f,0},{0.8f,H*0.17f,0.5f},yaw,false,0.12f); k.box(mat,p+N*0.2f+Vec3{0,H*0.84f,0},{0.55f,H*0.14f,0.35f},yaw,false,0.1f); }
+  for(int i=-n;i<n;i++){ float x=(i+0.5f)*st; Vec3 p=c+X*x+N*0.03f; if(!door||std::fabs(x)>6.5f) k.prop("window_arch",p+Vec3{0,H*0.42f,0},yaw,H*0.075f,false); if(std::fabs(x)>5||!door) k.prop("window_arch",p+Vec3{0,H*0.76f,0},yaw,H*0.045f,false); }
+  if(door){ for(int s=-1;s<=1;s++) k.prop("window_arch",c+X*(s*3.6f)+N*0.03f+Vec3{0,H*0.42f,0},yaw,H*(s?0.085f:0.115f),false);
+    for(int s=-1;s<=1;s+=2){ k.box(mat,c+X*(s*4.6f)+N*0.7f+Vec3{0,5.5f,0},{0.8f,5.5f,0.8f},yaw,false,0.15f); k.cone("roof_tiles",c+X*(s*4.6f)+N*0.7f+Vec3{0,11,0},1.3f,3.2f,4); } k.box(mat,c+N*0.6f+Vec3{0,9.6f,0},{4,0.7f,0.7f},yaw,false,0.15f); }
+}
 // Rectangular boss hall: arena centre c, half extents hx/hz, door openings on -Z and one more side.
-void hall(Kit& k,Vec3 c,float hx,float hz,float H,const char* mat,const char* floorMat,bool south,bool north,bool east,float roofKeep){
+void hall(Kit& k,Vec3 c,float hx,float hz,float H,const char* mat,const char* floorMat,bool south,bool north,bool east,float roofKeep,float deep=1){
   const float T=3; float X=hx+T/2,Z=hz+T/2;
-  k.box(floorMat,c+Vec3{0,-0.25f,0},{hx+T,0.25f,hz+T});
+  k.box(floorMat,c+Vec3{0,-0.25f,0},{hx+T-0.06f,0.25f,hz+T-0.06f});
   auto w=[&](Vec3 a,Vec3 b,bool door){ std::vector<Opening> o; if(door) o.push_back({length(b-a)/2,6,8,false}); k.wall(mat,c+a,c+b,H,T,o); };
   w({-X-T/2,0,-Z},{X+T/2,0,-Z},south); w({-X-T/2,0,Z},{X+T/2,0,Z},north); w({X,0,-hz},{X,0,hz},east); w({-X,0,-hz},{-X,0,hz},false);
   // pilasters, cornices, windows and torches (visual only: walls stay flat for ricochets)
@@ -26,7 +36,9 @@ void hall(Kit& k,Vec3 c,float hx,float hz,float H,const char* mat,const char* fl
   k.battlements(mat,c+Vec3{-X,H,-Z},c+Vec3{X,H,-Z},T); k.battlements(mat,c+Vec3{-X,H,Z},c+Vec3{X,H,Z},T); k.battlements(mat,c+Vec3{X,H,-hz},c+Vec3{X,H,hz},T); k.battlements(mat,c+Vec3{-X,H,-hz},c+Vec3{-X,H,hz},T);
   int ribs=(int)(hz*2/11); for(int i=1;i<ribs;i++) k.archRib(mat,c+Vec3{0,H*0.62f,-hz+2*hz*i/ribs},0,2*hx,H*0.3f,1.4f,1.4f);
   if(roofKeep>0) for(int i=0;i<ribs;i++) for(int j=0;j<8;j++) if(k.rnd()<roofKeep) k.box("planks",c+Vec3{-hx+2*hx*(j+0.5f)/8,H-0.4f,-hz+2*hz*(i+0.5f)/ribs},{hx/8,0.2f,hz/ribs},0,false);
-  for(int sx=-1;sx<=1;sx+=2)for(int sz=-1;sz<=1;sz+=2) k.roundTower(mat,c+Vec3{sx*(X+1),-1,sz*(Z+1)},5,H+9);
+  for(int sx=-1;sx<=1;sx+=2)for(int sz=-1;sz<=1;sz+=2) k.roundTower(mat,c+Vec3{sx*(X+1),-deep,sz*(Z+1)},5,H+8+deep);
+  if(deep>2) k.box(mat,c+Vec3{0,-0.06f-deep/2,0},{X+T/2+0.4f,deep/2,Z+T/2+0.4f},0,false);
+  facade(k,c+Vec3{0,0,-Z-T/2},PI,X-4,H,mat,south); facade(k,c+Vec3{0,0,Z+T/2},0,X-4,H,mat,north); facade(k,c+Vec3{X+T/2,0,0},PI/2,Z-4,H,mat,east); facade(k,c+Vec3{-X-T/2,0,0},-PI/2,Z-4,H,mat,false);
   for(int sx=-1;sx<=1;sx+=2)for(int sz=-1;sz<=1;sz+=2) k.brazier(c+Vec3{sx*(hx-2.2f),0,sz*(hz-2.2f)},1.6f);
 }
 void tunnel(Kit& k,Vec3 c,float yaw,float len,const char* mat){ // 6 wide, 8 high passage centred at c
@@ -73,7 +85,7 @@ Level tower(){
   k.box("floor_tiles",{0,-0.25f,101.65f},{3.4f,0.25f,1.25f});
   tunnel(k,{0,0,105.0f},0,4.2f,CS); k.torch({2.95f,2.6f,105},-PI/2); 
   // boss hall
-  Vec3 A{0,0,145}; hall(k,A,35,35,34,CS,"chess_floor",true,true,true,0.45f);
+  Vec3 A{0,0,145}; hall(k,A,35,35,34,CS,"chess_floor",true,true,true,0.45f,48);
   k.gate("arena_gate","gate_door",{0,0,108.6f},0); k.gate("city_gate","portcullis",{36.5f,0,145},PI/2);
   tunnel(k,{45,0,145},PI/2,14,CS); k.torch({44,2.6f,142.05f},0); k.box(CS,{53,5,145},{1,5,6}); k.marker("exit_bishop_city",{45,1.5f,145},PI/2,{3,2,3});
   k.marker("boss_rook",{0,0,162},PI); k.marker("arena_rook",A,0,{35,20,35});
@@ -117,7 +129,7 @@ Level knightQueen(){
   L.env.sunDir=normalize({-0.6f,0.33f,-0.45f}); L.env.sunColor={0.95f,0.72f,0.6f}; L.env.sunIntensity=3.6f; L.env.skyZenith={0.1f,0.13f,0.26f}; L.env.skyHorizon={0.62f,0.45f,0.45f}; L.env.cloudCover=0.8f; L.env.fogColor={0.45f,0.38f,0.4f}; L.env.fogDensity=0.0045f; L.env.fogHeight=12; L.killY=-25;
   k.box("cobblestone",{0,-0.3f,3},{12,0.3f,11}); k.box("stone_rough",{0,-23.6f,3},{13,23,12},0,false,0.5f); k.wall(CD,{-12,0,-8},{12,0,-8},12,2.5f); for(int s=-1;s<=1;s+=2){ k.wall(CD,{s*12.f,0,-7},{s*12.f,0,13.2f},5,1.2f); k.brazier({s*4.8f,0,10}); }
   k.marker("entry",{0,0,-3},0); k.marker("shrine_0",{-6.5f,0,4},PI/2); k.prop("rubble",{8,0,-3},0,0.6f); k.prop("statue_king",{8,0,6},-PI/2);
-  Vec3 A{0,0,41}; hall(k,A,25,25,40,CD,"chess_floor",true,true,false,0.25f); k.box("stone_rough",{0,-24,41},{29,23.4f,29},0,false,0.5f);
+  Vec3 A{0,0,41}; hall(k,A,25,25,40,CD,"chess_floor",true,true,false,0.25f,48); k.box("stone_rough",{0,-24,41},{29,23.4f,29},0,false,0.5f);
   k.gate("arena_gate_knight","gate_door",{0,0,14.6f},0); k.gate("gate_knight","portcullis",{0,0,67.4f},0); k.marker("boss_knight",{0,0,53},PI); k.marker("arena_knight",A,0,{25,20,25});
   // long bridge with the merchant's bastion
   k.bridge(CS,0,69,102,9,0,42); k.cylinder(CS,{0,-44,110},9.5f,11.5f,44,36,false); k.cylinder("floor_tiles",{0,-0.5f,110},11.4f,11.4f,0.5f,36);
@@ -125,7 +137,7 @@ Level knightQueen(){
   k.prop("stall_blue",{7.2f,0,110},-PI/2); k.marker("merchant_bishop",{4.6f,0,110},-PI/2); k.brazier({5.5f,0,104.5f}); k.prop("banner_white",{7.4f,1.2f,114.8f},-PI*0.75f,1,false); k.prop("chest",{6.6f,0,113.6f},-2.2f); k.marker("shrine_1",{-7,0,110},PI/2);
   k.bridge(CS,0,118,156,9,0,42); k.marker("guard_0",{-2,0,86},PI); k.marker("guard_1",{2,0,92},PI); k.marker("guard_2",{-2.4f,0,134},PI); k.marker("guard_3",{2.4f,0,140},PI);
   for(float z:{76.f,96.f,126.f,146.f}) for(int s=-1;s<=1;s+=2){ k.prop("lamp_post",{s*3.9f,0,z},0,1); PointLight l; l.pos={s*3.9f,3.4f,z}; l.color={1,0.7f,0.4f}; l.intensity=20; l.radius=14; L.lights.push_back(l); }
-  k.box("floor_tiles",{0,-0.3f,157.5f},{6,0.3f,3}); Vec3 B{0,0,189}; hall(k,B,28,28,42,CS,"chess_floor",true,true,false,0.35f); k.box("stone_rough",{0,-24,189},{32,23.4f,32},0,false,0.5f);
+  k.box("floor_tiles",{0,-0.3f,157.5f},{6,0.3f,3}); Vec3 B{0,0,189}; hall(k,B,28,28,42,CS,"chess_floor",true,true,false,0.35f,48); k.box("stone_rough",{0,-24,189},{32,23.4f,32},0,false,0.5f);
   k.gate("arena_gate_queen","gate_door",{0,0,159.6f},0); k.gate("gate_queen","portcullis",{0,0,218.5f},0); k.marker("boss_queen",{0,0,203},PI); k.marker("arena_queen",B,0,{28,20,28});
   k.box("floor_tiles",{0,-0.3f,221},{6,0.3f,2.5f}); k.bridge(CS,0,222,268,9,0,42); k.marker("shrine_2",{-3,0,226},PI/2); k.marker("exit_king_city",{0,1.5f,262},0,{4,2,2}); k.box("floor_tiles",{0,-0.3f,269.5f},{6,0.3f,1.5f}); k.wall(CS,{-18,0,269.5f},{18,0,269.5f},22,3,{{18,6,8,false}}); k.battlements(CS,{-18,22,269.5f},{18,22,269.5f},3); k.prop("portcullis",{0,0,269.5f},0,1,false); k.blocker({0,4.5f,269.5f},{3.1f,4.5f,0.6f});
   for(int s=-1;s<=1;s+=2) k.roundTower(CS,{s*9.f,-2,269.5f},4,30);
@@ -136,7 +148,7 @@ Level knightQueen(){
 
 Level kingCity(){
   Level L; L.id="king_city"; L.title="King City"; Kit k(L); k.seed=4321;
-  L.env.sunDir=normalize({-0.7f,0.3f,0.25f}); L.env.sunColor={1,0.55f,0.32f}; L.env.sunIntensity=4.8f; L.env.skyZenith={0.17f,0.13f,0.28f}; L.env.skyHorizon={0.95f,0.45f,0.25f}; L.env.fogColor={0.62f,0.36f,0.28f}; L.env.fogDensity=0.0032f; L.env.cloudCover=0.6f;
+  L.env.sunDir=normalize({-0.7f,0.3f,0.25f}); L.env.sunColor={1,0.55f,0.32f}; L.env.sunIntensity=4.8f; L.env.skyZenith={0.15f,0.17f,0.3f}; L.env.skyHorizon={0.9f,0.55f,0.36f}; L.env.fogColor={0.6f,0.42f,0.34f}; L.env.fogDensity=0.0032f; L.env.cloudCover=0.6f;
   k.box("floor_tiles",{0,-0.3f,55},{52,0.3f,62}); k.terrain("grass",-280,-160,280,380,80,[](float x,float z){ float d=std::max(std::fabs(x)-54,std::max(-8-z,z-215)); return -0.7f+smooth(d/120)*80*fbm(x*0.012f+3,z*0.012f)-(d<4?0.4f:0); });
   k.wall(CS,{-53,0,-6},{53,0,-6},18,3,{{53,6,8,false}}); k.battlements(CS,{-53,18,-6},{53,18,-6},3); k.wall(CS,{53,0,-4},{53,0,117},18,3); k.wall(CS,{-53,0,-4},{-53,0,117},18,3); k.battlements(CS,{53,18,-4},{53,18,117},3); k.battlements(CS,{-53,18,-4},{-53,18,117},3); k.prop("portcullis",{0,0,-6},0,1,false); k.blocker({0,4.5f,-6},{3.1f,4.5f,0.6f});
   for(int s=-1;s<=1;s+=2){ k.roundTower(CS,{s*8.f,-0.5f,-6},4,24); k.roundTower(CS,{s*53.f,-0.5f,-6},5,25); k.roundTower(CS,{s*53.f,-0.5f,55},5,25); }
@@ -160,21 +172,21 @@ Level kingCity(){
 
 Level menu(){
   Level L; L.id="menu"; L.title="Меню"; Kit k(L); k.seed=55;
-  L.env.sunDir=normalize({0.62f,0.24f,0.74f}); L.env.sunColor={1,0.66f,0.38f}; L.env.sunIntensity=5.2f; L.env.skyZenith={0.12f,0.2f,0.42f}; L.env.skyHorizon={1.0f,0.6f,0.34f}; L.env.fogColor={0.86f,0.56f,0.38f}; L.env.fogDensity=0.0028f; L.env.fogHeight=26; L.env.cloudCover=0.55f;
+  L.env.sunDir=normalize({-0.85f,0.30f,0.12f}); L.env.sunColor={1,0.66f,0.38f}; L.env.sunIntensity=5.2f; L.env.skyZenith={0.12f,0.2f,0.42f}; L.env.skyHorizon={1.0f,0.6f,0.34f}; L.env.fogColor={0.86f,0.56f,0.38f}; L.env.fogDensity=0.0008f; L.env.fogHeight=400; L.env.cloudCover=0.55f;
   // balcony of a ruined tower high above the kingdom
   k.cylinder(CD,{0,-60,0},7.5f,6.2f,59.6f,40,false); k.cylinder("floor_tiles",{0,-0.4f,0},6.4f,6.4f,0.4f,40);
-  for(int i=0;i<18;i++){ float a=2*PI*i/18; if(i==1||i==0||i==17||i==2) continue; float h=0.45f+0.35f*k.rnd(); k.box(CD,yawDir(a)*5.9f+Vec3{0,h,0},{0.8f,h,0.35f},a,true,0.07f); }
-  k.prop("rubble",{-4.4f,0,1.2f},0.4f,0.35f,false); k.prop("brazier",{-3.6f,0,3.6f}); PointLight l; l.pos={-3.6f,1.9f,3.6f}; l.intensity=30; l.radius=14; L.lights.push_back(l);
-  k.marker("menu_pawn",{0,0,3.6f},0.12f); k.marker("menu_cam",{2.0f,2.75f,-1.9f},0); k.marker("menu_cam_target",{-1.0f,0.35f,8.5f},0);
+  for(int i=0;i<18;i++){ float a=2*PI*i/18; if(i<4||i>15) continue; float h=0.45f+0.35f*k.rnd(); k.box(CD,yawDir(a)*5.9f+Vec3{0,h,0},{0.8f,h,0.35f},a,true,0.07f); }
+  k.prop("rubble",{-4.4f,0,1.2f},0.4f,0.35f,false); k.prop("brazier",{-2.9f,0,4.5f}); PointLight l; l.pos={-2.9f,1.9f,4.5f}; l.intensity=30; l.radius=14; L.lights.push_back(l);
+  k.marker("menu_pawn",{0,0,3.6f},-0.1f); k.marker("menu_cam",{-1.35f,2.25f,0.15f},0); k.marker("menu_cam_target",{1.6f,0.75f,8.5f},0);
   // kingdom
-  auto ground=[](float x,float z){ float r=std::sqrt(x*x+(z-150)*(z-150)); float river=std::exp(-std::pow((x+55+22*std::sin(z*0.018f))/11.f,2.f)); return -58+12*fbm(x*0.012f,z*0.012f)*smooth((r-70)/60)+smooth((r-190)/170)*(60+130*fbm(x*0.007f+2,z*0.007f+8))-river*7; };
+  auto ground=[](float x,float z){ float r=std::sqrt(x*x+(z-170)*(z-170)); float river=std::exp(-std::pow((x+95+22*std::sin(z*0.018f))/11.f,2.f)); return -58+12*fbm(x*0.012f,z*0.012f)*smooth((r-70)/60)+smooth((r-190)/170)*(60+130*fbm(x*0.007f+2,z*0.007f+8))-river*7; };
   k.terrain("grass",-420,-120,420,620,150,ground); k.terrain("stone_rough",-420,-120,420,620,150,[&](float x,float z){ float e=3,s=std::fabs(ground(x+e,z)-ground(x-e,z))+std::fabs(ground(x,z+e)-ground(x,z-e)); return ground(x,z)-2.4f+clampf(s*0.6f-0.9f,0,5); });
-  k.box("water",{-55,-56.5f,200},{60,0.1f,330},0,false);
-  Vec3 C{30,-57,190}; auto sq=[&](float r,float h,float tr){ for(int i=0;i<4;i++){ float a=PI/4+i*PI/2,b=a+PI/2; Vec3 p=C+yawDir(a)*r,q=C+yawDir(b)*r; k.wall(CS,p,q,h,3); k.battlements(CS,p+Vec3{0,h,0},q+Vec3{0,h,0},3); k.roundTower(CS,p,tr,h*1.75f); Vec3 m=(p+q)*0.5f; k.roundTower(CS,m,tr*0.7f,h*1.35f); } };
+  k.box("water",{-95,-56.5f,200},{60,0.1f,330},0,false);
+  Vec3 C{4,-57,170}; auto sq=[&](float r,float h,float tr){ for(int i=0;i<4;i++){ float a=PI/4+i*PI/2,b=a+PI/2; Vec3 p=C+yawDir(a)*r,q=C+yawDir(b)*r; k.wall(CS,p,q,h,3); k.battlements(CS,p+Vec3{0,h,0},q+Vec3{0,h,0},3); k.roundTower(CS,p,tr,h*1.75f); Vec3 m=(p+q)*0.5f; k.roundTower(CS,m,tr*0.7f,h*1.35f); } };
   sq(72,14,5); sq(38,24,5.5f); k.box(CS,C+Vec3{0,20,0},{15,20,15},PI/4,false); k.roundTower(CS,C+Vec3{0,0,0},9,72); for(int i=0;i<4;i++) k.roundTower(CS,C+yawDir(i*PI/2)*19,4.5f,52+6*(i%2));
   const char* hs[3]={"house_a","house_b","house_c"}; for(int i=0;i<64;i++){ float a=k.rnd(0,6.28f),r=k.rnd(43,64); Vec3 p=C+yawDir(a)*r; if(std::fabs(std::sin(2*a))>0.93f&&r>55) continue; p.y=ground(p.x,p.z); k.prop(hs[i%3],p,k.rnd(0,6.28f),k.rnd(0.9f,1.3f),false); }
-  for(int i=0;i<4;i++){ Vec3 p{-120.f+i*85,0,110+60.f*(i%2)+i*40}; if(length(p-Vec3{30,0,190})<90) p.x-=130; p.y=ground(p.x,p.z)-1; k.roundTower(CD,p,5,36+i*4.f); }
-  for(int i=0;i<130;i++){ float x=k.rnd(-180,200),z=k.rnd(40,330); if(lengthXZ(Vec3{x,0,z}-C)<82||std::fabs(x+55+22*std::sin(z*0.018f))<20) continue; k.prop("tree",{x,ground(x,z)-0.3f,z},k.rnd(0,6),k.rnd(1.1f,2.0f),false); }
+  for(int i=0;i<4;i++){ Vec3 p{-120.f+i*85,0,110+60.f*(i%2)+i*40}; if(length(p-Vec3{4,0,170})<90) p.x-=130; p.y=ground(p.x,p.z)-1; k.roundTower(CD,p,5,36+i*4.f); }
+  for(int i=0;i<130;i++){ float x=k.rnd(-180,200),z=k.rnd(40,330); if(lengthXZ(Vec3{x,0,z}-C)<82||std::fabs(x+95+22*std::sin(z*0.018f))<20) continue; k.prop("tree",{x,ground(x,z)-0.3f,z},k.rnd(0,6),k.rnd(1.1f,2.0f),false); }
   return L;
 }
 }

@@ -20,13 +20,18 @@ void quad(MeshData& m,const Vertex& a,const Vertex& b,const Vertex& c,const Vert
 void flatQuad(MeshData& m,Vec3 a,Vec3 b,Vec3 c,Vec3 d){ Vec3 n=normalize(cross(b-a,d-a)),u=normalize(b-a),v=cross(n,u);
   auto V=[&](Vec3 p){ return Vertex{p,n,{u.x,u.y,u.z,1},{dot(p-a,u),dot(p-a,v)}}; }; quad(m,V(a),V(b),V(c),V(d)); }
 
-MeshData box(Vec3 h,float b,bool grain,Vec2 off){
+static thread_local int gLight=0; LightBoxes::LightBoxes(){ gLight++; } LightBoxes::~LightBoxes(){ gLight--; }
+MeshData box(Vec3 h,float b,bool grain,Vec2 off){ if(gLight&&std::min(h.x,std::min(h.y,h.z))<.026f) b=0;
   MeshData m; float H[3]={h.x,h.y,h.z}; b=std::min(b,std::min(h.x,std::min(h.y,h.z))*.95f); int lg=0; if(H[1]>H[lg])lg=1; if(H[2]>H[lg])lg=2;
   auto uv=[&](float* p,int ax,int s)->Vec2{ float u,v;
-    if(grain){ int a=(ax+1)%3,c=(ax+2)%3; if(c==lg) std::swap(a,c); if(ax==lg){ u=p[a]*.35f; v=p[c]; } else { u=p[a]; v=p[c]; } if(ax!=lg) v+=ax*.37f; }
+    if(grain){ int a=(ax+1)%3,c=(ax+2)%3; if(c==lg) std::swap(a,c); if(ax==lg){ u=p[a]*.35f; v=p[c]; } else { u=p[a]; v=p[c]; } if(ax!=lg) v+=ax*.37f; std::swap(u,v); }
     else if(ax==0){ u=-s*p[2]; v=p[1]; } else if(ax==2){ u=s*p[0]; v=p[1]; } else { u=p[0]; v=-s*p[2]; }
     return {u+off.x,v+off.y}; };
   auto V=[&](float* p,int ax,int s,int uax,int us){ Vertex q; q.pos={p[0],p[1],p[2]}; float n[3]={0,0,0}; n[ax]=(float)s; q.normal={n[0],n[1],n[2]}; q.uv=uv(p,uax,us); return q; };
+  if(gLight&&b>1e-6f){ int a=lg,p=(a+1)%3,q=(a+2)%3; for(int s=-1;s<=1;s+=2){ float P[3]; Vertex c[8]; int k=0; P[a]=s*H[a]; const float cx[8]={1,1,0,0,-1,-1,0,0},cy[8]={0,0,1,1,0,0,-1,-1}; for(int i=0;i<8;i++){ static const float sp[8]={0,0,1,-1,0,0,-1,1},sq[8]={-1,1,0,0,1,-1,0,0}; P[p]=cx[i]!=0?cx[i]*H[p]:sp[i]*(H[p]-b); P[q]=cy[i]!=0?cy[i]*H[q]:sq[i]*(H[q]-b); c[k++]=V(P,a,s,a,s); } uint32_t o=(uint32_t)m.v.size(); for(auto&v:c) m.v.push_back(v); for(uint32_t i=1;i+1<8;i++){ if(s>0) m.i.insert(m.i.end(),{o,o+i,o+i+1}); else m.i.insert(m.i.end(),{o,o+i+1,o+i}); } }
+    for(int e=0;e<2;e++) for(int s=-1;s<=1;s+=2){ int x=e?q:p,y=e?p:q; Vertex c[4]; int k=0; for(auto [sa,sy]:{std::pair{-1,-1},{1,-1},{1,1},{-1,1}}){ float P[3]; P[x]=s*H[x]; P[a]=sa*H[a]; P[y]=sy*(H[y]-b); c[k++]=V(P,x,s,x,s); } quad(m,c[0],c[1],c[2],c[3]); }
+    for(int s1=-1;s1<=1;s1+=2)for(int s2=-1;s2<=1;s2+=2){ float A[3],B[3],C[3],D[3]; A[a]=-H[a];A[p]=s1*H[p];A[q]=s2*(H[q]-b); std::memcpy(B,A,sizeof A);B[a]=H[a]; D[a]=A[a];D[p]=s1*(H[p]-b);D[q]=s2*H[q]; std::memcpy(C,D,sizeof D);C[a]=H[a]; quad(m,V(A,p,s1,p,s1),V(B,p,s1,p,s1),V(C,q,s2,p,s1),V(D,q,s2,p,s1)); }
+    return m; }
   for(int a=0;a<3;a++) for(int s=-1;s<=1;s+=2){ int p=(a+1)%3,q=(a+2)%3; Vertex c[4]; int k=0;
     for(auto [su,sv]:{std::pair{-1,-1},{1,-1},{1,1},{-1,1}}){ float P[3]; P[a]=s*H[a]; P[p]=su*(H[p]-b); P[q]=sv*(H[q]-b); c[k++]=V(P,a,s,a,s); }
     quad(m,c[0],c[1],c[2],c[3]); }
@@ -81,7 +86,7 @@ MeshData tube(const std::vector<Vec3>& P,const std::vector<float>& R,int segs,bo
   MeshData m; int n=(int)P.size(); if(n<2) return m; Vec3 t0=normalize(P[1]-P[0]); Vec3 u=std::fabs(t0.y)<.9f?normalize(cross(Vec3{0,1,0},t0)):normalize(cross(Vec3{0,0,1},t0)); float len=0; float Rm=0; for(float r:R)Rm+=r; Rm/=R.size();
   for(int i=0;i<n;i++){ Vec3 t=normalize(P[std::min(i+1,n-1)]-P[std::max(i-1,0)]); u=normalize(u-t*dot(u,t)); Vec3 w=cross(t,u); if(i) len+=length(P[i]-P[i-1]); float r=R[std::min(i,(int)R.size()-1)];
     float dr=(R[std::min(i+1,(int)R.size()-1)]-R[std::min(std::max(i-1,0),(int)R.size()-1)])/std::max(1e-5f,length(P[std::min(i+1,n-1)]-P[std::max(i-1,0)]));
-    for(int j=0;j<=segs;j++){ float a=2*PI*j/segs,c=std::cos(a),s=std::sin(a); Vertex v; v.pos=P[i]+(u*c+w*(s*fl))*r; v.normal=normalize(u*(c*fl)+w*s-t*dr); v.uv={len,a*Rm}; m.v.push_back(v); } }
+    for(int j=0;j<=segs;j++){ float a=2*PI*j/segs,c=std::cos(a),s=std::sin(a); Vertex v; v.pos=P[i]+(u*c+w*(s*fl))*r; v.normal=normalize(u*(c*fl)+w*s-t*dr); v.uv={a*Rm,len}; m.v.push_back(v); } }
   int k=segs+1; for(int i=0;i+1<n;i++)for(int j=0;j<segs;j++){ uint32_t a=i*k+j,b=a+k; m.i.insert(m.i.end(),{a,a+1,b+1,a,b+1,b}); }
   if(caps) for(int e=0;e<2;e++){ int i=e?n-1:0; Vec3 nn=normalize(e?P[n-1]-P[n-2]:P[0]-P[1]); uint32_t c0=(uint32_t)m.v.size(); Vertex c; c.pos=P[i]; c.normal=nn; c.uv={0,0}; m.v.push_back(c);
     for(int j=0;j<=segs;j++){ Vertex v=m.v[i*k+j]; Vec3 d=v.pos-P[i]; v.normal=nn; float a=2*PI*j/segs; v.uv={length(d)*std::cos(a),length(d)*std::sin(a)}; m.v.push_back(v); }
