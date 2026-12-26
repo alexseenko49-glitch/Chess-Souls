@@ -18,6 +18,9 @@ void App::mouseButton(int b,int a){ if(b<0||b>=7) return; if(touchMode){ if(b==0
 void App::scroll(double y){ scrollY+=(float)y; }
 
 bool App::initWindow(){
+#ifndef __ANDROID__
+  glfwSetErrorCallback([](int c,const char* m){ std::fprintf(stderr,"[window] %d %s\n",c,m); });
+#endif
   if(!glfwInit()) return false;
 #ifdef CE_GLES
   glfwWindowHint(GLFW_CLIENT_API,GLFW_OPENGL_ES_API); glfwWindowHint(GLFW_CONTEXT_CREATION_API,GLFW_EGL_CONTEXT_API); glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR,3); glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR,0);
@@ -95,6 +98,9 @@ void App::debugState(){ // --state for screenshots
   auto step=[&](int n,const Input& i=Input{}){ for(int k=0;k<n&&!game.wantsLevel();k++){ game.update(DT,i); events(); view->update(game,DT); } };
   auto load=[&]{ while(game.wantsLevel()){ loading(); if(isBuilding) building.wait(); } }; const std::string& s=opt.state; dt=1; menuAnim=5;
   if(s=="menu"||s=="saves"||s=="settings"||s.empty()){ toMenu(); load(); step(120); if(s=="saves"){ open(Screen::Saves); if(!slots[0].used){ slots[0].used=true; slots[0].p.level="bishop_city"; slots[0].p.playTime=4210; slots[0].p.coins=315; slots[0].p.date=1766700000; } } if(s=="settings") open(Screen::Settings); menuAnim=5; return; }
+  if(s=="switch"){ // stress: replace every level by the next one while rendering
+    auto show=[&](const char* n){ for(int i=0;i<3;i++){ step(2); drawFrame(1); glfwSwapBuffers(win); } std::printf("shown %s, gl 0x%x\n",n,glGetError()); std::fflush(stdout); }; toMenu(); load(); show("menu");
+    for(const char* l:{"tower","bishop_city","knight_queen","king_city","tower"}){ Progress q; q.flags={"woke","intro_said"}; q.level=l; game.continueGame(q); screen=Screen::Play; drawFrame(1); glfwSwapBuffers(win); load(); show(l); } return; }
   Progress p; p.flags={"woke","intro_said"}; p.coins=315; p.potions=3; p.knives=7; p.weapon=1; bool corpse=s.rfind("corpse:",0)==0; std::string bk=s.rfind("boss:",0)==0?s.substr(5):corpse?s.substr(7):""; if(bk=="bishop"||s=="dialog") p.level="bishop_city"; if(bk=="knight"||bk=="queen"||s=="shop") p.level="knight_queen"; if(bk=="king"||s=="victory") p.level="king_city"; if(!opt.level.empty()) p.level=opt.level;
   if(p.level!="tower"){ p.weapon=2; p.trophies=1; } if(p.level=="king_city"||bk=="queen"){ p.weapon=3; p.armor=true; p.trophies=3; } if(bk=="queen"||s=="shop") p.flags.insert("boss_knight"); if(s=="waking") p=Progress{};
   game.continueGame(p); screen=Screen::Play; load();
