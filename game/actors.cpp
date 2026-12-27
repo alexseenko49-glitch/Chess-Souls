@@ -9,14 +9,15 @@ void Game::smallMove(Actor& a,Vec3 dir,float speed,float dt){
   Vec3 old=a.pos; world.move(a.pos,v,extra,dt,a.radius,a.height,true); if(world.ground(a.pos.x,a.pos.z,a.pos.y+0.5f)<old.y-1.2f) a.pos=old;
   if(speed>0.1f){ float o=a.hopPhase; a.hopPhase+=dt*(6+speed); a.hop=std::fabs(std::sin(a.hopPhase))*0.05f*a.height*(speed>2.5f?1.5f:1.f); if((int)(o/PI)!=(int)(a.hopPhase/PI)){ a.squash=-0.06f; float d=length(a.pos-player.pos); if(d<18) sfxAt("step",a.pos,0.22f,rnd(0.75f,0.95f),14); } } else a.hop*=std::exp(-12*dt); }
 void Game::hurtActor(Actor& a,float dmg,Vec3 from){
-  if(!a.alive()) return; a.hp-=dmg; a.flash=1; Vec3 at=a.pos+flat(from-a.pos)*a.radius*0.8f; at.y=std::max(from.y,a.pos.y)+1.0f; sfxAt("hit_stone",at,1,rnd(0.9f,1.1f)); fx("shards",at,0.8f); fx("sparks",at,0.8f);
-  if(a.role==Role::Guard){ a.alerted=true; if(a.act==Act::Sleep||a.act==Act::Return) a.act=Act::Chase; if((a.act==Act::WindUp&&dmg>a.maxHp*0.2f)||a.act==Act::Chase){ a.act=Act::Recover; a.t=0.35f; a.swing=-1; } a.pos+=Vec3{}; a.roll=rnd()<0.5f?0.15f:-0.15f; }
+  if(!a.alive()||(a.kind=="shadow"&&a.act==Act::SuperJump)) return; a.hp-=dmg; a.flash=1; Vec3 at=a.pos+flat(from-a.pos)*a.radius*0.8f; at.y=std::max(from.y,a.pos.y)+1.0f; sfxAt("hit_stone",at,1,rnd(0.9f,1.1f)); fx("shards",at,0.8f); fx("sparks",at,0.8f);
+  if(a.role==Role::Guard){ a.alerted=true; if(a.act==Act::Sleep||a.act==Act::Return) a.act=Act::Chase; if(!a.elite&&((a.act==Act::WindUp&&dmg>a.maxHp*0.2f)||a.act==Act::Chase||a.act==Act::Approach||(a.act==Act::Sweep&&a.phase==0))){ a.act=Act::Recover; a.t=0.35f; a.swing=-1; } a.pos+=Vec3{}; a.roll=rnd()<0.5f?0.15f:-0.15f; }
   if(a.role==Role::Minion){ a.act=Act::Recover; a.t=0; a.vel=flat(a.pos-from)*7; }
   if(a.hp<=0){ a.hp=0; kill(a); } }
 void Game::kill(Actor& a){
   prog.kills++; a.t=0; a.phase=0; a.act=Act::Dying; a.swing=-1;
   if(player.lock==a.id){ player.lock=-1; pickTarget(0); }
   if(a.boss){ if(a.landed==false&&*actName(a.act)) stats[actName(a.act)].avoided++; const BossDef* d=bossDef(a.key); cinematic=false; player.hitstop=0.12f; a.pos.y=std::max(a.pos.y,a.groundY); say(d->death); setMusic(""); for(auto& m:actors) if(m.role==Role::Minion&&m.alive()){ m.hp=0; m.act=Act::Dying; m.t=0; m.toppleDir=rnd(0,6); } shocks.clear(); a.toppleDir=0; if(player.st==PS::Lifted){ player.st=PS::Flung; player.softLand=3; } player.softLand=std::max(player.softLand,5.f); return; }
+  if(!a.kind.empty()){ a.toppleDir=dirYaw(a.pos-player.pos); sfxAt("crack",a.pos); fx("shards",a.pos+Vec3{0,a.height*0.6f,0},a.elite?5:2); if(a.elite) eliteDown(a); else { int c=(a.piece==Piece::Rook?22:a.piece==Piece::Knight?16:a.piece==Piece::Bishop?14:9); if(has("perk_queen")) c=c*3/2; dropCoins(a.pos,c); std::string g=a.group; later.push_back([this,g]{ groupCheck(g); }); } return; }
   a.toppleDir=dirYaw(a.pos-player.pos); sfxAt("crack",a.pos); fx("shards",a.pos+Vec3{0,a.height*0.6f,0},2); dropCoins(a.pos,a.role==Role::Minion?3:prog.level=="tower"?30:prog.level=="knight_queen"?25:40); }
 void Game::updateActor(Actor& a,float dt){
   a.t+=dt; a.flash=std::max(0.f,a.flash-dt*5); a.squash*=std::exp(-9*dt); if(!a.boss) a.roll*=std::exp(-6*dt); a.hpTrail=std::max(a.hp,a.hpTrail-a.maxHp*0.25f*dt); if(a.hidden||a.remove) return;
@@ -30,15 +31,17 @@ void Game::updateCitizen(Actor& a,float dt){
   if(a.phase==0){ smallMove(a,{},0,dt); a.lean*=std::exp(-6*dt); if(a.timer<=0){ for(int i=0;i<6;i++){ Vec3 q=a.home+yawDir(rnd(0,6.28f))*rnd(1,7); Vec3 s=a.pos; if(world.walk(s,q.x,q.z,a.radius+0.1f,a.height,0.5f)){ a.target=q; a.phase=1; a.timer=8; break; } } if(a.phase==0) a.timer=1; } }
   else { Vec3 d=a.target-a.pos; if(lengthXZ(d)<0.4f||a.timer<=0){ a.phase=0; a.timer=rnd(1.5f,6); return; } face(a,d,4,dt); smallMove(a,yawDir(a.yaw),1.5f,dt); a.lean=0.06f; } }
 void Game::updateGuard(Actor& a,float dt){
-  Vec3 d=player.pos-a.pos; float dist=lengthXZ(d)-a.radius-0.42f; bool see=!dead&&std::fabs(d.y)<4&&lengthXZ(a.home-player.pos)<30;
-  if(a.act==Act::Sleep){ a.hopPhase+=dt; a.lean=0.02f*std::sin(a.hopPhase); smallMove(a,{},0,dt); if(see&&lengthXZ(d)<11){ a.act=Act::Chase; a.alerted=true; for(auto& o:actors) if(o.role==Role::Guard&&o.act==Act::Sleep&&length(o.pos-a.pos)<9) o.act=Act::Chase; sfxAt("roar_rook",a.pos,0.35f,1.8f); } return; }
+  Vec3 d=player.pos-a.pos; float dist=lengthXZ(d)-a.radius-0.42f; bool see=!dead&&std::fabs(d.y)<(a.act==Act::Jump?9.f:4.f)&&lengthXZ(a.home-player.pos)<(a.kind.empty()?30.f:a.group=="wave"||a.group=="shadow"||a.group=="champion"?90.f:26.f); a.cd-=dt;
+  if(a.act==Act::Sleep){ a.hopPhase+=dt; a.lean=0.02f*std::sin(a.hopPhase); smallMove(a,{},0,dt); if(see&&lengthXZ(d)<(a.elite?14:11)&&(a.kind.empty()||world.cast(a.pos+Vec3{0,1.2f,0},normalize(Vec3{d.x,0,d.z}),lengthXZ(d),0.1f)>lengthXZ(d)*0.93f)){ if(a.elite){ eliteId=a.id; setMusic("boss"); showBanner(a.name); } a.act=Act::Chase; a.alerted=true; for(auto& o:actors) if(o.role==Role::Guard&&o.act==Act::Sleep&&length(o.pos-a.pos)<9) o.act=Act::Chase; sfxAt("roar_rook",a.pos,0.35f,1.8f); } return; }
+  if(!a.kind.empty()&&see){ float od=dist; eliteAct(a,dt,od); if(a.act==Act::Ram||a.act==Act::Jump||a.act==Act::Sweep||a.act==Act::Stomp||a.act==Act::Stunned||a.act==Act::SuperJump||a.act==Act::Approach) return; }
+  else if(a.act==Act::Ram||a.act==Act::Jump||a.act==Act::Sweep||a.act==Act::Stomp||a.act==Act::Stunned||a.act==Act::SuperJump||a.act==Act::Approach){ { float gy=world.ground(a.pos.x,a.pos.z,a.pos.y+0.6f); if(gy>a.pos.y-12) a.pos.y=gy; } a.act=Act::Return; a.lean=0; a.hop=0; }
   if(!see&&a.act!=Act::WindUp&&a.act!=Act::Strike) a.act=Act::Return;
   auto busy=[&]{ for(auto& o:actors) if(&o!=&a&&o.role==Role::Guard&&(o.act==Act::WindUp||o.act==Act::Strike)) return true; return false; };
   switch(a.act){
-    case Act::Return:{ Vec3 h=a.home-a.pos; if(see){ a.act=Act::Chase; break; } if(lengthXZ(h)<0.6f){ a.act=Act::Sleep; a.hp=a.hpTrail=a.maxHp; a.yaw=a.homeYaw; break; } face(a,h,5,dt); smallMove(a,yawDir(a.yaw),a.speed,dt); break; }
+    case Act::Return:{ Vec3 h=a.home-a.pos; if(a.t>20&&dist>12&&!a.kind.empty()) a.pos=a.prev=a.home; if(see){ a.act=Act::Chase; break; } if(lengthXZ(h)<0.6f){ a.act=Act::Sleep; if(a.id==eliteId){ eliteId=-1; levelMusic(); } a.hp=a.hpTrail=a.maxHp; a.yaw=a.homeYaw; break; } face(a,h,5,dt); smallMove(a,yawDir(a.yaw),a.speed,dt); break; }
     case Act::Chase:{ face(a,d,6,dt); if(dist>1.7f) smallMove(a,yawDir(a.yaw),a.speed,dt); else if(!busy()&&a.t>0.3f){ a.act=Act::WindUp; a.t=0; a.swingKind=rnd()<0.5f?0:2; a.struck=false; } else { Vec3 side{d.z,0,-d.x}; smallMove(a,flat(side)*((a.id&1)?1.f:-1.f),1.2f,dt); } a.lean=0.07f; a.swing=-1; break; }
     case Act::WindUp:{ float w=a.swingKind==2?0.8f:0.62f; smallMove(a,{},0,dt); if(a.t<w*0.8f) face(a,d,4,dt); a.lean=-0.25f*clampf(a.t/w,0,1); a.swing=0.35f*clampf(a.t/w,0,1); if(a.t>=w){ a.act=Act::Strike; a.t=0; a.dir=yawDir(a.yaw); sfxAt("swing_heavy",a.pos,0.8f); } break; }
-    case Act::Strike:{ smallMove(a,a.dir,dist>0.3f?5.f:0.f,dt); a.lean=0.3f; a.swing=0.35f+0.23f*clampf(a.t/0.2f,0,1); if(!a.struck&&a.t>0.1f&&dist<2.1f&&dot(flat(d),a.dir)>(a.swingKind==2?0.75f:0.35f)&&std::fabs(d.y)<2){ a.struck=true; hurtPlayer(a.damage*(a.swingKind==2?1.35f:1.f),a.pos,6,false); }
+    case Act::Strike:{ smallMove(a,a.dir,dist>0.3f?5.f:0.f,dt); a.lean=0.3f; a.swing=0.35f+0.23f*clampf(a.t/0.2f,0,1); if(!a.struck&&a.t>0.1f&&dist<2.1f+(a.elite&&a.height>2.5f?1.1f:0.f)&&dot(flat(d),a.dir)>(a.swingKind==2?0.75f:0.35f)&&std::fabs(d.y)<2){ a.struck=true; hurtPlayer(a.damage*(a.swingKind==2?1.35f:1.f),a.pos,6,false); }
       if(a.t>0.24f){ a.act=Act::Recover; a.t=0; if(a.swingKind==2){ fx("dust",a.pos+a.dir*1.8f,1); shake(0.1f,a.pos); } } break; }
     default:{ smallMove(a,{},0,dt); a.lean*=std::exp(-5*dt); if(a.swing>=0){ a.swing=0.72f+0.28f*clampf(a.t/0.8f,0,1); if(a.swing>=1) a.swing=-1; } if(a.t>0.95f){ a.act=Act::Chase; a.t=0; } } } }
 void Game::updateMinion(Actor& a,float dt){

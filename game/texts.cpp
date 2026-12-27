@@ -30,6 +30,7 @@ const char* voiceText(const std::string& id){ for(auto&v:voices) if(id==v.id) re
 const char* voiceSpeaker(const std::string& id){ for(auto&v:voices) if(id==v.id) return v.who; return ""; }
 std::string levelTitle(const std::string& id){
   if(id=="tower") return "Заброшенная башня"; if(id=="bishop_city") return "Bishop City"; if(id=="knight_queen") return "Башня Коня и Башня Ферзя";
+  if(id=="catacombs") return "Катакомбы Битых Фигур"; if(id=="forest") return "Лес Вилок"; if(id=="mines") return "Каменоломни"; if(id=="clock") return "Часовая башня"; if(id=="colosseum") return "Колизей";
   if(id=="king_city") return "King City, столица"; return "Chess Souls"; }
 const std::vector<BossDef>& bossDefs(){ static const std::vector<BossDef> d={
 {"rook","boss_rook","arena_rook","Чёрная Ладья, Страж Замка",Piece::Rook,16,1000,"rook_boss_intro","rook_boss_death","arena_gate","city_gate",100,5.0f,0.85f},

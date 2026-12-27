@@ -12,7 +12,7 @@ static bool ground(const Collider& c,float x,float z,float r,float& top,float& b
   if(c.shape==Shape::Ramp) top=bot+2*c.half.y*clampf((lz+c.half.z)/(2*c.half.z),0,1);
   return true; }
 int main(int argc,char**argv){ int bad=0; const float S=0.5f,R=0.42f;
-  for(std::string id:{"tower","bishop_city","knight_queen","king_city"}){ Level L=build(id); size_t tris=0; for(auto&p:L.geometry.parts) tris+=p.mesh.i.size()/3;
+  for(std::string id:{"tower","bishop_city","knight_queen","king_city","catacombs","forest","mines","clock","colosseum"}){ Level L=build(id); size_t tris=0; for(auto&p:L.geometry.parts) tris+=p.mesh.i.size()/3;
     std::map<std::pair<int,int>,std::vector<const Collider*>> cells; const int C=8;
     for(auto&c:L.colliders){ float e=c.shape==Shape::Cylinder?c.half.x:std::sqrt(c.half.x*c.half.x+c.half.z*c.half.z); for(int i=(int)std::floor((c.center.x-e-1)/C);i<=(int)std::floor((c.center.x+e+1)/C);i++)for(int j=(int)std::floor((c.center.z-e-1)/C);j<=(int)std::floor((c.center.z+e+1)/C);j++) cells[{i,j}].push_back(&c); }
     auto stand=[&](float x,float z,float y,float& ny){ auto it=cells.find({(int)std::floor(x/C),(int)std::floor(z/C)}); ny=-1e9f; if(it==cells.end()) return false; float t,b;

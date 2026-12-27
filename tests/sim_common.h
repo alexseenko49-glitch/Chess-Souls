@@ -34,6 +34,10 @@ struct Host {
       while(pi+1<path.size()&&lengthXZ(path[pi]-p)<0.5f) pi++;
       Input in; steer(in,path[pi]-p); in.sprint=sprint&&g.player.stamina>25; if(pi+1>=path.size()&&lengthXZ(path[pi]-p)<0.35f){ path.clear(); } if(g.frozen()) in.cancel=in.confirm=true; step(in); t+=DT; stuck+=DT; if(stuck>1.5f){ if(lengthXZ(p-last)<0.6f){ if(tries>8) std::printf("   stuck %.2f %.2f %.2f st %d vel %.2f %.2f lock %d stick %.2f %.2f next %.1f %.1f n %d\n",p.x,p.y,p.z,(int)g.player.st,g.player.vel.x,g.player.vel.z,g.player.lock,in.mx,in.my,pi<path.size()?path[pi].x:0,pi<path.size()?path[pi].z:0,(int)path.size()); path.clear(); } last=p; stuck=0; } }
     why="timeout"; return false; }
+  template<class F> bool walkToSafe(Vec3 to,float r,float maxT,F stop){ // like walkTo, in slices, giving up as soon as 'stop' says so
+    float t=0; unsigned serial=g.levelSerial; Vec3 last=g.player.pos; float stuck=0; path.clear(); for(;t<maxT*20;){ Vec3 p=g.player.pos; if(g.levelSerial!=serial||g.wantsLevel()) return true; if(lengthXZ(to-p)<r&&std::fabs(to.y-p.y)<2) return true; if(g.dead||g.bossId>=0||g.cinematic||stop()) return false;
+      if(path.empty()||pi>=path.size()){ g.world.pushOut(p,0.52f,1.6f,StepUp); path=findPath(g.world,p,to,0.5f,1.6f,0.7f,90000,std::max(0.6f,r*0.8f)); pi=1; if(path.empty()){ idle(0.4f); return false; } } while(pi+1<path.size()&&lengthXZ(path[pi]-p)<0.5f) pi++;
+      Input in; steer(in,path[pi]-p); in.sprint=g.player.stamina>25; if(pi+1>=path.size()&&lengthXZ(path[pi]-p)<0.35f) path.clear(); step(in); t+=DT; stuck+=DT; if(stuck>1.5f){ if(lengthXZ(p-last)<0.5f) return false; last=p; stuck=0; } } return false; }
   bool walkToMarker(const char* id,float r=1.2f){ auto* m=g.level.find(id); if(!m) return false; return walkTo(m->pos,r); }
   bool useInteract(){ for(int i=0;i<40;i++){ Input in; in.interact=(i%6==0); step(in); if(g.frozen()) return true; } return false; }
   void face(Vec3 p){ for(int i=0;i<12;i++){ Input in; steer(in,p-g.player.pos); in.mx*=0.3f; in.my*=0.3f; step(in); } }
@@ -42,7 +46,7 @@ struct Host {
   int threatKey=0; bool threatDodge=false; float cool=0; float lag=0;
   bool decide(int key){ if(key!=threatKey){ threatKey=key; threatDodge=r()<skill; } return threatDodge; }
   Input fight(const Actor& a){ Input in; auto& p=g.player; Vec3 d=a.pos-p.pos; float gap=lengthXZ(d)-a.radius-0.42f; Vec3 nd=normalize({d.x,0,d.z}),side{nd.z,0,-nd.x}; bool roll=false; Vec3 want{}; cool-=DT;
-    if(p.lock!=a.id&&p.lock<0){ in.lock=true; } int key=(int)a.act*1000+a.phase*100+a.count*10+(int)g.stats[actName(a.act)].used*100000;
+    if(p.lock!=a.id&&(p.lock<0||(!a.boss&&steps%30==0))) in.lock=true; int key=(int)a.act*1000+a.phase*100+a.count*10+(int)g.stats[actName(a.act)].used*100000;
     bool dashing=(a.phase==1&&(a.act==Act::Ram||a.act==Act::Ricochet||a.act==Act::ExtremeRam||a.act==Act::SuperAttack))||(a.act==Act::TripleJump&&a.phase==3)||(a.act==Act::SuperJump&&a.phase==5);
     bool danger=false; bool safe=a.act==Act::Approach||a.act==Act::Recover||a.act==Act::Stunned||(a.act==Act::TiltSlam&&a.phase==2)||a.role!=Role::Boss;
     if(a.boss){ Vec3 u=a.dir;

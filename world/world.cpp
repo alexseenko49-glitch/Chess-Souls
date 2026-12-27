@@ -53,6 +53,7 @@ void houseRow(Kit& k,float x,float z0,float z1,float yaw){ const char* n[3]={"ho
 void clutter(Kit& k,float x0,float x1,float z0,float z1,int n){ const char* p[]={"barrel","crate","pot","hay","bench","cart"};
   for(int i=0;i<n;i++) k.prop(p[(int)(k.rnd()*5.99f)],{k.rnd()<0.5f?x0+k.rnd(0,1.2f):x1-k.rnd(0,1.2f),0,k.rnd(z0,z1)},k.rnd(0,6.28f)); }
 
+void foe2(Kit& k,const char* id,Vec3 p,float yaw){ k.marker(id,p,yaw); }
 Level tower(){
   Level L; L.id="tower"; L.title="Заброшенная башня"; Kit k(L); k.seed=77;
   L.env.sunDir=normalize({-0.55f,0.42f,0.35f}); L.env.sunColor={1,0.74f,0.48f}; L.env.sunIntensity=5; L.env.skyZenith={0.13f,0.22f,0.42f}; L.env.skyHorizon={0.9f,0.6f,0.38f}; L.env.fogColor={0.72f,0.55f,0.42f}; L.env.fogDensity=0.0035f; L.env.fogHeight=10; L.killY=-25;
@@ -74,6 +75,7 @@ Level tower(){
   k.blocker({-9,3,15},{0.4f,3,8}); k.blocker({9,3,15},{0.4f,3,8}); for(int s=-1;s<=1;s+=2){ k.box(CD,{s*6.4f,0.5f,22.3f},{2.7f,0.5f,0.4f},0,true,0.05f); k.blocker({s*6.4f,3,22.3f},{2.7f,3,0.4f}); k.blocker({s*7.3f,3,9.5f},{3.2f,3,1}); }
   k.prop("tree_dead",{-7.2f,0,19.5f},1); k.prop("rock_a",{7.4f,0,20.2f},0.4f,0.8f); k.prop("bush",{7.6f,0,12.6f},0,1,false);
   k.marker("shrine_0",{5.4f,0,16.5f},-PI/2);
+  k.marker("note_tower1",{5.6f,0,6.4f},PI*0.8f+PI/2); k.marker("note_tower2",{-6.4f,0,13},PI/2); k.marker("who_zeitnot",{1.6f,0,49.5f},PI); k.marker("chest_potion_1",{-1.9f,0,76},PI*0.9f); foe2(k,"foe_pawn_bridge_901",{1.4f,0,36},PI); foe2(k,"foe_pawn_bridge_902",{-1.4f,0,66},PI); k.marker("page_0",{-19,0,86},0.6f);
   k.bridge(CD,0,22,82,7,0,42);
   k.prop("cart",{-1.9f,0,47},0.4f); k.prop("crate_broken",{2.4f,0,58},1,1,false); k.prop("rubble",{2.6f,0,68},0,0.3f,false);
   // castle forecourt
@@ -113,6 +115,7 @@ Level bishopCity(){
   for(int i=0;i<3;i++){ k.prop("cart",{-12.f+i*10,0,43.5f},k.rnd(0,3)); k.prop("barrel",{-15.5f,0,50+i*7.f}); k.prop("crate",{15.8f,0,51.5f+i*8.f},k.rnd()); k.prop("bench",{-5.f+i*5,0,68},PI); }
   k.prop("well",{-11,0,72}); for(int s=-1;s<=1;s+=2){ k.prop("tree",{s*9.f,0,50},s,0.9f); k.prop("tree",{s*8.f,0,74},s*2,0.9f); k.brazier({s*5.5f,0,82}); }
   k.marker("shrine_0",{-4.5f,0,44},PI);
+  k.marker("who_zeitnot",{3.2f,0,6},PI); k.marker("goto_catacombs",{-11,0,74},PI); k.marker("from_catacombs",{-11,0,76.5f},0); k.marker("who_asya",{-6.8f,0,40.5f},PI/2); k.marker("who_sage",{13,0,76},-PI*0.7f); k.marker("who_smith",{-15.6f,0,70},PI/2); k.marker("who_hunter",{9.5f,0,42},PI*0.9f); k.marker("note_city1",{4.6f,0,40.4f},PI); k.marker("page_8",{-30.5f,0,88},0.5f); k.marker("chest_coins70_1",{30,0,92},-0.6f); k.marker("note_city2",{-30,0,60},PI/2);
   Vec3 pw[8]={{-3,0,12},{3,0,22},{-8,0,55},{8,0,53},{-14,0,64},{11,0,70},{-2,0,78},{4,0,34}}; for(int i=0;i<8;i++) k.marker("npc_pawn_"+std::to_string(i),pw[i],k.rnd(0,6));
   Vec3 kn[4]={{7,0,64},{-7,0,46},{-12,0,80},{2,0,28}}; Vec3 bs[4]={{-6,0,66},{12,0,46},{-15.6f,0,56},{6,0,80}}; for(int i=0;i<4;i++){ k.marker("npc_knight_"+std::to_string(i),kn[i],k.rnd(0,6)); k.marker("npc_bishop_"+std::to_string(i),bs[i],k.rnd(0,6)); }
   // Bishko tower
@@ -134,8 +137,8 @@ Level knightQueen(){
   // long bridge with the merchant's bastion
   k.bridge(CS,0,69,102,9,0,42); k.cylinder(CS,{0,-44,110},9.5f,11.5f,44,36,false); k.cylinder("floor_tiles",{0,-0.5f,110},11.4f,11.4f,0.5f,36);
   for(int i=0;i<36;i++){ float a=2*PI*i/36; Vec3 d=yawDir(a); if(std::fabs(d.x*11)<4.6f) continue; k.box(CS,Vec3{0,0.5f,110}+d*11.1f,{0.98f,0.5f,0.3f},a,true,0.05f); k.blocker(Vec3{0,3,110}+d*11.1f,{1,3,0.3f},a); }
-  k.prop("stall_blue",{7.2f,0,110},-PI/2); k.marker("merchant_bishop",{4.6f,0,110},-PI/2); k.brazier({5.5f,0,104.5f}); k.prop("banner_white",{7.4f,1.2f,114.8f},-PI*0.75f,1,false); k.prop("chest",{6.6f,0,113.6f},-2.2f); k.marker("shrine_1",{-7,0,110},PI/2);
-  k.bridge(CS,0,118,156,9,0,42); k.marker("guard_0",{-2,0,86},PI); k.marker("guard_1",{2,0,92},PI); k.marker("guard_2",{-2.4f,0,134},PI); k.marker("guard_3",{2.4f,0,140},PI);
+  k.prop("stall_blue",{7.2f,0,110},-PI/2); k.marker("merchant_bishop",{4.6f,0,110},-PI/2); k.marker("who_gambit",{-3.5f,0,103},PI*0.2f); k.marker("note_bridge1",{3.4f,0,73},-PI/2); k.marker("page_5",{8.2f,0,-5},-0.5f); k.marker("note_bridge2",{3.4f,0,228},-PI/2); k.marker("chest_coins110_1",{-3.2f,0,150},PI); k.brazier({5.5f,0,104.5f}); k.prop("banner_white",{7.4f,1.2f,114.8f},-PI*0.75f,1,false); k.prop("chest",{6.6f,0,113.6f},-2.2f); k.marker("shrine_1",{-7,0,110},PI/2);
+  k.bridge(CS,0,118,156,9,0,42); k.marker("guard_0",{-2,0,86},PI); k.marker("guard_1",{2,0,92},PI); k.marker("guard_2",{-2.4f,0,134},PI); k.marker("guard_3",{2.4f,0,140},PI); foe2(k,"foe_bishop_span_903",{0,0,147},PI); foe2(k,"foe_knight_span_904",{0,0,128},PI);
   for(float z:{76.f,96.f,126.f,146.f}) for(int s=-1;s<=1;s+=2){ k.prop("lamp_post",{s*3.9f,0,z},0,1); PointLight l; l.pos={s*3.9f,3.4f,z}; l.color={1,0.7f,0.4f}; l.intensity=20; l.radius=14; L.lights.push_back(l); }
   k.box("floor_tiles",{0,-0.3f,157.5f},{6,0.3f,3}); Vec3 B{0,0,189}; hall(k,B,28,28,42,CS,"chess_floor",true,true,false,0.35f,48); k.box("stone_rough",{0,-24,189},{32,23.4f,32},0,false,0.5f);
   k.gate("arena_gate_queen","gate_door",{0,0,159.6f},0); k.gate("gate_queen","portcullis",{0,0,218.5f},0); k.marker("boss_queen",{0,0,203},PI); k.marker("arena_queen",B,0,{28,20,28});
@@ -153,7 +156,9 @@ Level kingCity(){
   k.wall(CS,{-53,0,-6},{53,0,-6},18,3,{{53,6,8,false}}); k.battlements(CS,{-53,18,-6},{53,18,-6},3); k.wall(CS,{53,0,-4},{53,0,117},18,3); k.wall(CS,{-53,0,-4},{-53,0,117},18,3); k.battlements(CS,{53,18,-4},{53,18,117},3); k.battlements(CS,{-53,18,-4},{-53,18,117},3); k.prop("portcullis",{0,0,-6},0,1,false); k.blocker({0,4.5f,-6},{3.1f,4.5f,0.6f});
   for(int s=-1;s<=1;s+=2){ k.roundTower(CS,{s*8.f,-0.5f,-6},4,24); k.roundTower(CS,{s*53.f,-0.5f,-6},5,25); k.roundTower(CS,{s*53.f,-0.5f,55},5,25); }
   k.marker("entry",{0,0,0},0); k.marker("shrine_0",{-5.5f,0,5},PI/2);
-  houseRow(k,-14,12,36,PI/2); houseRow(k,14,12,36,-PI/2); houseRow(k,-30,4,38,-PI/2); houseRow(k,30,4,38,PI/2); houseRow(k,-45,6,100,PI/2); houseRow(k,45,6,100,-PI/2);
+  k.marker("who_zeitnot",{4,0,8},PI); k.marker("who_tura",{-19,0,69.5f},PI/2+0.6f); k.marker("who_archivist",{17,0,46},-PI*0.8f); k.marker("who_general",{17,0,72},-PI*0.6f); k.marker("who_baker",{-17,0,46.5f},PI*0.8f); k.marker("who_whitebishop",{12.5f,0,100},-PI/2); k.marker("goto_colosseum",{38,0,72},-PI/2); k.marker("from_colosseum",{35,0,72},-PI/2); k.marker("goto_clock",{-38,0,72},PI/2); k.marker("from_clock",{-35,0,72},PI/2); k.marker("note_king1",{4.6f,0,41},PI); k.marker("note_king2",{-13,0,92},PI/2); k.marker("item_book_1",{33,0,100},0); k.marker("item_book_2",{-33.5f,0,42},0); k.marker("item_book_3",{22,0,10},0); k.marker("chest_coins200_1",{-22,0,9},0.8f);
+  for(int s=-1;s<=1;s+=2){ Vec3 g{s*40.f,0,72}; for(int q=-1;q<=1;q+=2) k.box(CS,g+Vec3{0,3.4f,q*3.f},{1,3.4f,0.9f},0,true,0.12f); k.box(CS,g+Vec3{0,7.2f,0},{1.2f,0.7f,4.4f},0,false,0.12f); k.box("wood",g+Vec3{s*0.3f,3.2f,0},{0.2f,3.2f,2.2f},0,true); k.torch(g+Vec3{-s*1.02f,3,3},-s*PI/2,1.3f); k.torch(g+Vec3{-s*1.02f,3,-3},-s*PI/2,1.3f); }
+  houseRow(k,-14,12,36,PI/2); houseRow(k,14,12,36,-PI/2); houseRow(k,-30,4,38,-PI/2); houseRow(k,30,4,38,PI/2); for(int q=-1;q<=1;q+=2){ houseRow(k,q*45.f,6,62,-q*PI/2); houseRow(k,q*45.f,82,104,-q*PI/2); }
   for(int i=0;i<3;i++) for(int s=-1;s<=1;s+=2){ k.prop("banner_black",{s*8.6f,2.2f,13+i*7.6f},-s*PI/2,1,false); k.prop("bench",{s*7.f,0,16+i*7.6f},-s*PI/2); }
   k.prop("fountain",{0,0,60},0,1.25f); const char* st[3]={"stall_red","stall_blue","stall_knives"}; for(int i=0;i<4;i++){ k.prop(st[i%2],{-24,0,48+i*7.f},PI/2); if(i!=1) k.prop(st[(i+1)%2],{24,0,48+i*7.f},-PI/2); }
   k.prop(st[2],{24,0,55},-PI/2); k.marker("merchant_pawn",{21.4f,0,55},-PI/2); clutter(k,-20,20,46,74,10);
@@ -190,7 +195,9 @@ Level menu(){
   return L;
 }
 }
+bool buildStory(const std::string& id,Level& out);
 Level build(const std::string& id){
+  { Level s; if(buildStory(id,s)) return s; }
   if(id=="menu") return menu();
   if(id=="bishop_city") return bishopCity();
   if(id=="knight_queen") return knightQueen();

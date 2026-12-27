@@ -6,6 +6,7 @@
 #include <functional>
 #include <map>
 #include <set>
+#include <memory>
 #include <string>
 namespace cs {
 using models::Piece;
@@ -28,7 +29,7 @@ struct Corpse { std::string boss; Vec3 pos; float dir=0; };          // toppled 
 struct Progress {                                                    // everything that is saved
   std::string level="tower",checkpoint; int weapon=0; bool armor=false;
   int coins=0,potions=0,maxPotions=3,knives=0,sharp=0,vigor=0,trophies=0,deaths=0,kills=0; float playTime=0; long long date=0;
-  std::set<std::string> flags; std::vector<Corpse> corpses;
+  std::set<std::string> flags; std::vector<Corpse> corpses; std::map<std::string,int> vars;
 };
 bool saveProgress(const Progress&,const std::string& utf8Path);
 bool loadProgress(Progress&,const std::string& utf8Path);
@@ -48,11 +49,15 @@ struct Actor {
   Vec3 pos,prev,vel,home; float yaw=0,prevYaw=0,homeYaw=0,hp=1,maxHp=1,hpTrail=1; Act act=Act::Wander; int phase=0; float t=0,timer=0;
   Vec3 dir,target; int count=0,variant=0; bool struck=false,landed=false,hidden=false,alerted=false,remove=false; std::string weapon; // axe / stone_sword / ""
   float lean=0,roll=0,squash=0,hop=0,hopPhase=0,topple=0,toppleDir=0,flash=0,dissolve=0,swing=-1,damage=0,speed=0,groundY=0; int swingKind=0;
+  std::string kind,group; Vec3 tint{1,1,1},glow{}; bool elite=false; float cd=2; int chain=0; float roll2=0;   // story foes
   bool alive() const { return hp>0&&!hidden&&act!=Act::Dying&&act!=Act::Dead; }
 };
 struct Crate { std::string key; Vec3 pos; float yaw=0; bool broken=false; int group=-1; float t=0; };
 struct Pickup { std::string kind; Vec3 pos,vel; int amount=1; float t=0; bool item=false; };   // coin / broken_sword
 struct Knife { Vec3 pos,vel; float t=0; bool stuck=false; };
+struct Thing { std::string kind,key; Vec3 pos; float yaw=0; int state=0,group=-1; float t=0; };   // chest note page item lever beacon cage cell clockwork
+struct Bolt { Vec3 pos,vel; float t=0,damage=10; };
+struct Line { const char *who,*text; };
 struct Shock { Vec3 pos; float r=0,maxR=10,speed=14,damage=10; bool hit=false; };
 struct Crack { Vec3 pos; float radius=3,yaw=0,t=0; };
 struct DynState { bool visible=true; float open=0,openTarget=0; int group=-1; Vec3 offset; };  // gates slide down by open*height
@@ -76,7 +81,7 @@ public:
   // --- queries for HUD
   std::string prompt() const; std::string objective() const; std::vector<std::string> questLog() const;
   const Actor* boss() const; Actor* actor(int id); const Actor* actor(int id) const; const Actor* find(const std::string& key) const;
-  float maxHp() const { return 100.f+20*prog.trophies+15*prog.vigor; }
+  float maxHp() const { return 100.f+20*prog.trophies+15*prog.vigor-(has("held_self")?20.f:0.f); }
   float weaponDamage() const; const char* weaponModel() const; std::string weaponName() const;
   bool frozen() const { return dialogOpen||shopOpen; }
   bool has(const std::string& f) const { return prog.flags.count(f)>0; }
@@ -87,10 +92,13 @@ public:
   Player player; std::deque<Actor> actors; std::vector<Crate> crates; std::vector<Pickup> pickups; std::vector<Knife> knives; std::vector<Shock> shocks; std::vector<Crack> cracks;
   CamState cam; Dialog dialog; bool dialogOpen=false; Shop shop; bool shopOpen=false; Subtitle sub;
   float fade=1,fadeTarget=0,time=0,deathT=0,bannerT=0,hurtFx=0; std::string banner; bool dead=false,menuMode=false,cinematic=false,won=false,invertY=false;
+  std::vector<Thing> things; std::vector<Bolt> bolts; int eliteId=-1;
+  const world::Marker* waypoint() const; int questMark(const Actor&) const; std::string endingTitle() const; std::vector<std::string> epilogue() const; int var(const std::string& k) const { auto i=prog.vars.find(k); return i==prog.vars.end()?0:i->second; }
   int bossId=-1; std::map<std::string,AbilityStat> stats; int damageTaken=0;
   // --- test hooks
   void debugArm(int weapon,int trophies,bool armor); bool debugStartBoss(const std::string& marker); void debugKill(){ die(); } void debugKillBoss(){ if(Actor* a=actor(bossId)){ a->hp=0; kill(*a); } } bool god=false; int forceAbility=-1;
   bool debugForce(Act a,int phase=0);
+  int boardMoves(int c,int r) const; static bool boardOpen(int c,int r);
 private:
   bool needLevel=false; std::vector<Event> events; unsigned rng=12345; std::string music; bool skipReq=false; float introT=0; int nextId=1; std::string pendingLevel; float transT=-1; Vec3 clampC,clampH; float clampYaw=0; bool clampOn=false;
   float victoryT=-1; std::vector<std::function<void()>> later;
@@ -103,12 +111,16 @@ private:
   // level
   void spawnAll(); void spawnPlayer(); void respawn(); int gate(const std::string& id) const; void openGate(const std::string& id,bool open,bool instant=false); void showDyn(const std::string& id,bool on);
   Actor& spawn(const std::string& key,Role,Piece,float height,const world::Marker&);
-  void updateFlow(float dt); void updateDyn(float dt); void triggers(); void go(const std::string& lvl);
+  void updateFlow(float dt); void updateDyn(float dt); void triggers(); void go(const std::string& lvl,const std::string& at="entry"); std::string pendingAt="entry";
   bool inside(const world::Marker&,Vec3 p,float shrink=0) const;
   // interaction
   struct Target { int kind=0; std::string id; int actor=-1; Vec3 pos; }; Target nearest() const; void interact(); void talk(Actor&);
   void openDialog(const std::string& speaker,const std::string& text,std::vector<std::string> opts,std::function<void(int)> on);
   void openShop(const std::string& owner); void buy(int i); void updateUi(const Input&); void rest(const std::string& id);
+  // story (story.cpp, quests.cpp, foes.cpp)
+  bool spawnStory(const world::Marker&); void spawnFoe(const world::Marker&,const std::string& type,const std::string& group); Actor& spawnElite(const std::string& key,const world::Marker&); void respawnFoes(); void storyFlow(float dt); void storyArrive(); bool useThing(const Target&); void talkStory(Actor&); void scene(std::vector<Line> l,std::vector<std::string> opts={},std::function<void(int)> on={}); void page(std::shared_ptr<std::vector<Line>> l,size_t i,std::vector<std::string> opts,std::function<void(int)> on);
+  void groupCheck(const std::string& group); void eliteDown(Actor&); void travelMenu(); void goalScene(); void clockChoice(); void riddle(int i); void nextWave(); void endings(); void perk(const std::string&); bool npcHere(const std::string&) const; void loot(const std::string& what,Vec3 at); void eliteAct(Actor&,float dt,float dist); int waveNo=-1,talkId=-1; float talkK=0; float waveT=0,actT=0; bool ended=false;
+  struct Goal { std::string text,level,marker; }; Goal goal() const; Thing* thing(const std::string& kind,const std::string& key);
   // combat
   void updatePlayer(float dt,const Input&); void playerStrike(float mult,float reach,float arc); void hurtActor(Actor&,float dmg,Vec3 from); void kill(Actor&);
   enum Hurt { Missed, Blocked, Hit }; Hurt hurtPlayer(float dmg,Vec3 from,float knock,bool heavy,const char* ability=nullptr);

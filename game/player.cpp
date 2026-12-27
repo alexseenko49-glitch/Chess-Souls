@@ -4,8 +4,8 @@ constexpr float PR=0.42f,PH=1.6f,Grav=24;
 static Vec3 flat(Vec3 v){ return normalize({v.x,0,v.z}); }
 void Game::pickTarget(int dir){
   int best=-1; float bs=1e9f; Vec3 f=yawDir(cam.yaw); const Actor* cur=actor(player.lock); float curA=cur?wrapAngle(dirYaw(cur->pos-player.pos)-cam.yaw):0;
-  for(auto& a:actors){ if(!a.alive()||a.role==Role::Citizen||a.role==Role::Merchant||a.act==Act::Intro) continue; float d=lengthXZ(a.pos-player.pos); if(d>(a.boss?90.f:26.f)) continue; float ang=wrapAngle(dirYaw(a.pos-player.pos)-cam.yaw); float s;
-    if(dir==0){ s=d+std::fabs(ang)*8+(a.boss?-4.f:0.f); if(!a.boss&&dot(flat(a.pos-player.pos),f)<-0.2f) continue; }
+  for(auto& a:actors){ if(!a.alive()||a.role==Role::Citizen||a.role==Role::Merchant||a.act==Act::Intro) continue; float d=lengthXZ(a.pos-player.pos); if(d>(a.boss?90.f:26.f)) continue; if(!a.boss&&std::fabs(a.pos.y-player.pos.y)>5) continue; if(!a.boss&&world.cast(player.pos+Vec3{0,1.3f,0},flat(a.pos-player.pos),d,0.08f)<d*0.92f-0.6f) continue; float ang=wrapAngle(dirYaw(a.pos-player.pos)-cam.yaw); float s;
+    if(dir==0){ s=d+std::fabs(ang)*8+(a.boss?-4.f:0.f)+(a.act==Act::Sleep||a.act==Act::Return?22.f:0.f); if(!a.boss&&dot(flat(a.pos-player.pos),f)<-0.2f&&d>5) continue; }
     else { if(a.id==player.lock) continue; float da=wrapAngle(ang-curA)*(dir>0?-1:1); if(da<=0) continue; s=da; }
     if(s<bs){ bs=s; best=a.id; } }
   if(best>=0) player.lock=best; else if(dir==0) player.lock=-1; }
@@ -22,7 +22,7 @@ void Game::dropCoins(Vec3 p,int amount){ int n=std::clamp(amount/5,1,24); for(in
 Game::Hurt Game::hurtPlayer(float dmg,Vec3 from,float knock,bool heavy,const char* ab){
   Player& p=player; if(dead||victoryT>=0||p.iframes>0||transT>=0) return Missed; Vec3 d=flat(p.pos-from); if(lengthXZ(d)<0.1f) d=-yawDir(p.yaw);
   if(prog.armor) dmg*=0.65f; Hurt r=Hit;
-  if(p.blocking&&dot(yawDir(p.yaw),d)<0.2f){ r=Blocked; p.stamina-=dmg*(heavy?1.0f:0.7f)*STAMINA_USE; p.staminaDelay=0.8f; dmg*=heavy?0.55f:0.2f; sfxAt("block",p.pos); fx("sparks",p.pos+Vec3{0,1,0}-d*0.5f,1.5f); if(p.stamina<=0){ p.stamina=0; p.st=PS::Stagger; p.t=0; } p.vel=d*knock*0.4f; }
+  if(p.blocking&&dot(yawDir(p.yaw),d)<0.2f){ r=Blocked; p.stamina-=dmg*(heavy?1.0f:0.7f)*STAMINA_USE; p.staminaDelay=0.8f; dmg*=has("perk_rook")?(heavy?0.25f:0.05f):heavy?0.55f:0.2f; sfxAt("block",p.pos); fx("sparks",p.pos+Vec3{0,1,0}-d*0.5f,1.5f); if(p.stamina<=0){ p.stamina=0; p.st=PS::Stagger; p.t=0; } p.vel=d*knock*0.4f; }
   else { sfxAt(heavy?"hit_stone":"hit",p.pos); fx("blood",p.pos+Vec3{0,0.9f,0},heavy?2.f:1.f); }
   if(ab){ stats[ab].hit++; for(auto& a:actors) if(a.id==bossId) a.landed=true; }
   float loss=dmg*DAMAGE_TAKEN; damageTaken+=(int)std::ceil(loss); if(!god) p.hp-=loss; p.flash=1; hurtFx=std::min(1.f,hurtFx+0.35f+dmg*0.01f);
@@ -42,7 +42,7 @@ void Game::updatePlayer(float dt,const Input& in){
   const Actor* tgt=actor(p.lock); Vec3 toT=tgt?flat(tgt->pos-p.pos):Vec3{};
   auto turn=[&](Vec3 d,float rate){ if(lengthXZ(d)>0.01f){ float dy=wrapAngle(dirYaw(d)-p.yaw); p.yaw=wrapAngle(p.yaw+clampf(dy,-rate*dt,rate*dt)); } };
   bool useStam=false; Vec3 hv{p.vel.x,0,p.vel.z}; float accel=14;
-  auto spend=[&](float s){ p.stamina-=s*STAMINA_USE; p.staminaDelay=0.55f; };
+  auto spend=[&](float s){ if(s==20&&has("perk_knight")) s=10; p.stamina-=s*STAMINA_USE; p.staminaDelay=0.55f; };
   auto startAttack=[&](int c){ p.st=PS::Attack; p.t=0; p.combo=prog.weapon==0?2:c; p.struck=false; p.queued=false; spend(c==2?17.f:13.f); if(tgt) p.yaw=dirYaw(toT); else if(wl>0.2f) p.yaw=dirYaw(want); };
   auto startRoll=[&]{ p.st=PS::Roll; p.t=0; p.rollDir=wl>0.2f?flat(want):yawDir(p.yaw); p.yaw=dirYaw(p.rollDir); p.iframes=std::max(p.iframes,0.42f); spend(20); sfxAt("roll",p.pos); fx("dust",p.pos,0.6f); };
   Vec3 target{}; float g=Grav;
@@ -67,7 +67,7 @@ void Game::updatePlayer(float dt,const Input& in){
     case PS::Charge:{ p.charge=std::min(1.f,p.t/0.9f); target=want*1.2f; if(tgt) turn(toT,8); else turn(want,5); if(in.roll&&p.stamina>4){ startRoll(); break; }
       if((!in.heavyHeld&&p.t>0.22f)||p.t>1.5f){ p.st=PS::Heavy; p.t=0; p.struck=false; spend(24+8*p.charge); sfxAt("swing_heavy",p.pos); } break; }
     case PS::Heavy: if(p.t<0.2f) target=yawDir(p.yaw)*4; if(!p.struck&&p.t>0.17f){ p.struck=true; playerStrike(1.6f+1.2f*p.charge,2.4f,0.35f); fx("dust",p.pos+yawDir(p.yaw)*1.5f,1); { emit(Event::Shake); events.back().a=0.1f+0.12f*p.charge; } } if(p.t>0.62f){ p.st=PS::Move; p.charge=0; } break;
-    case PS::Drink: target=want*1.6f; if(!p.struck&&p.t>0.45f){ p.struck=true; p.hp=std::min(maxHp(),p.hp+55); sfx("heal"); fx("heal",p.pos+Vec3{0,0.8f,0},1); } if(p.t>0.85f) p.st=PS::Move; break;
+    case PS::Drink: target=want*1.6f; if(!p.struck&&p.t>0.45f){ p.struck=true; p.hp=std::min(maxHp(),p.hp+(has("perk_bishop")?85:55)); sfx("heal"); fx("heal",p.pos+Vec3{0,0.8f,0},1); } if(p.t>0.85f) p.st=PS::Move; break;
     case PS::Throw: if(!p.struck&&p.t>0.16f){ p.struck=true; Knife k; k.pos=p.pos+Vec3{0,1.05f,0}+yawDir(p.yaw)*0.6f; Vec3 d=yawDir(p.yaw); if(tgt){ Vec3 aim=tgt->pos+Vec3{0,tgt->hop+std::min(tgt->height*0.5f,4.f),0}; d=normalize(aim-k.pos); } k.vel=d*30; knives.push_back(k); sfxAt("knife",p.pos); } if(p.t>0.4f) p.st=PS::Move; break;
     case PS::Stagger: accel=5; if(p.t>0.45f) p.st=PS::Move; break;
     case PS::Down: accel=p.grounded?6.f:0.5f; if(!p.grounded) p.t=std::min(p.t,0.5f); if(p.t>1.0f){ p.st=PS::Move; p.iframes=std::max(p.iframes,0.5f); } break;
@@ -91,6 +91,7 @@ void Game::updateProjectiles(float dt){
       for(auto& a:actors) if(a.alive()&&a.act!=Act::Intro&&a.role!=Role::Citizen&&a.role!=Role::Merchant){ float y=np.y-a.pos.y-a.hop; if(y>-0.2f&&y<a.height&&lengthXZ(np-a.pos)<a.radius*0.75f+0.25f){ hurtActor(a,18+weaponDamage()*0.55f/(prog.weapon>0?SWORD_POWER:1.f),k.pos); hit=true; break; } }
       if(hit){ rm=true; } else { float l=length(k.vel)*dt; if(world.cast(k.pos,normalize(k.vel),l,0.06f)<l*0.95f){ k.stuck=true; k.t=1; sfxAt("block",k.pos,0.4f,1.6f); fx("sparks",k.pos,0.5f); } else k.pos=np; } }
     if(rm) knives.erase(knives.begin()+i); else i++; }
+  for(size_t i=0;i<bolts.size();){ auto& b=bolts[i]; b.t+=dt; float l=length(b.vel)*dt; bool rm=b.t>4; Vec3 c=player.pos+Vec3{0,0.85f,0}-b.pos; if(std::fabs(c.y)<1.0f&&lengthXZ(c)<0.62f&&player.iframes<=0&&!dead){ hurtPlayer(b.damage,b.pos-b.vel*0.1f,4,false); rm=true; } else if(world.cast(b.pos,normalize(b.vel),l,0.08f)<l*0.95f) rm=true; if(rm){ fx("sparks",b.pos,0.8f); sfxAt("hit",b.pos,0.35f,1.5f); bolts.erase(bolts.begin()+i); } else { b.pos+=b.vel*dt; i++; } }
   for(size_t i=0;i<pickups.size();){ auto& c=pickups[i]; c.t+=dt; bool rm=false; if(!c.item){ Vec3 d=player.pos+Vec3{0,0.7f,0}-c.pos; float l=length(d);
       if(c.t>0.7f&&l<5&&!dead){ c.pos+=d*(std::min(1.f,dt*(4+10*(1-l/5)))); if(l<0.7f){ prog.coins+=c.amount; sfx("coin",0.5f,rnd(0.95f,1.1f)); rm=true; } }
       else { c.vel.y-=16*dt; c.pos+=c.vel*dt; float g=world.ground(c.pos.x,c.pos.z,c.pos.y+1.0f,0.05f); if(c.pos.y<g+0.12f&&g>NoGround){ c.pos.y=g+0.12f; c.vel=c.vel*0.4f; c.vel.y=std::fabs(c.vel.y)>1?std::fabs(c.vel.y):0; } if(c.t>14){ prog.coins+=c.amount; rm=true; } } }
@@ -119,5 +120,8 @@ void Game::updateCamera(float dt,const Input& in){
     float lift=2.6f*clampf(1-lengthXZ(np-piv)/6,0,1); np.y+=world.cast(np,{0,1,0},lift,0.3f); float yp=dirYaw(player.pos-np),yb=dirYaw(t->pos-np); view=c.yaw+wrapAngle(yp+wrapAngle(yb-yp)*0.5f-c.yaw)*c.orbit; auto ang=[&](Vec3 p){ Vec3 d=p-np; return std::atan2(d.y,std::max(0.8f,lengthXZ(d))); };
     float dn=ang(player.pos),up=ang(t->pos+Vec3{0,t->hop+t->height*(t->topple>0.3f?0.5f:0.97f),0}); if(up<dn){ float s=up; up=dn; dn=s; } dn=std::max(dn,-1.1f); fov=clampf(up-dn+radians(22),radians(60),radians(84)); look=up-dn+radians(20)<fov+0.05f?(up+dn)*0.5f-radians(5):dn+fov*0.5f-radians(12); }
   c.fov+=(fov-c.fov)*ease(5); c.look=big||c.framed>0?lerp(c.look,look,ease(9)):look; c.framed=big?0.6f:std::max(0.f,c.framed-dt);
-  c.move=wrapAngle(view); c.pos=np; c.target=np+Vec3{std::sin(view)*std::cos(c.look),std::sin(c.look),std::cos(view)*std::cos(c.look)}*10.f; }
+  c.move=wrapAngle(view); c.pos=np; c.target=np+Vec3{std::sin(view)*std::cos(c.look),std::sin(c.look),std::cos(view)*std::cos(c.look)}*10.f;
+  const Actor* who=actor(talkId); bool talk=(dialogOpen||shopOpen)&&who&&length(who->pos-player.pos)<5; talkK=clampf(talkK+(talk?dt:-dt)*2.5f,0,1); if(!talk&&talkK<=0) talkId=-1;
+  if(talkK>0&&who){ // conversation: over the shoulder from the side, both figures above the dialogue panel
+    Vec3 d=flat(who->pos-player.pos),r{-d.z,0,d.x}; Vec3 base=player.pos+Vec3{0,1.5f,0}; auto shot=[&](float s){ Vec3 o=normalize(r*(s*2.3f)-d*1.7f+Vec3{0,0.35f,0}); return base+o*std::max(0.8f,world.cast(base,o,3.0f,0.3f)); }; Vec3 a=shot(1),b2=shot(-1); Vec3 q=length(a-base)>=length(b2-base)-0.2f?a:b2; Vec3 at=(player.pos*0.4f+who->pos*0.6f)+Vec3{0,0.25f,0}; float k=smooth(talkK); c.pos=lerp(c.pos,q,k); c.target=lerp(c.target,c.pos+normalize(at-q)*10.f,k); } }
 }
