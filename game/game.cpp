@@ -20,7 +20,9 @@ void Game::flag(const std::string& f,bool s){ if(prog.flags.insert(f).second&&s)
 std::vector<Event> Game::drainEvents(){ auto e=std::move(events); events.clear(); return e; }
 
 void Game::newGame(){ ended=false; prog=Progress{}; menuMode=false; won=false; victoryT=-1; transT=-1; needLevel=true; fade=1; fadeTarget=1; music="?"; sub=Subtitle{}; bannerT=0; dialogOpen=shopOpen=dead=false; }
-void Game::continueGame(const Progress& p){ newGame(); prog=p; }
+void Game::continueGame(const Progress& p){ newGame(); prog=p; bool story=false; for(auto& f:prog.flags) story|=starts(f,"been_"); if(story||prog.level=="menu") return;
+  // a save from before the story campaign: count the places already passed as visited
+  auto F=[&](std::initializer_list<const char*> l){ for(auto f:l) prog.flags.insert(f); }; if(has("boss_rook")) F({"met_zeit"}); if(has("boss_rook")&&prog.level!="tower") F({"been_tower","been_bishop_city"}); if(has("boss_bishop")) F({"met_zeit_city","cata_known","seal"}); if(prog.level=="knight_queen"||prog.level=="king_city") F({"been_forest","been_knight_queen","met_zeit_forest"}); if(prog.level=="king_city") F({"been_mines","been_king_city","met_zeit_mines","wb_talk1"}); }
 void Game::menuScene(){ newGame(); menuMode=true; prog.level="menu"; prog.weapon=2; }
 void Game::provideLevel(world::Level&& l){
   level=std::move(l); needLevel=false; levelSerial++; world.build(level.colliders); fade=1; fadeTarget=0;

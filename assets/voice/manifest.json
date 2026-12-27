@@ -118,5 +118,29 @@
   "generation": "O89qRCtsijKAgxTyeOTi",
   "voice": "Emmanuelle - Sensual Femme Fatale",
   "seconds": 3.28
+ },
+ "king_boss_intro": {
+  "session": "cDmwSzevUqNZ84h0UVTV",
+  "generation": "z9vMo8hbbxUf7inCNrKu",
+  "voice": "Dmitri - Deep and Measured",
+  "seconds": 4.56
+ },
+ "king_boss_death": {
+  "session": "9yKBSHiUHiB1055IwPqJ",
+  "generation": "mZe1P5bZV7cLileGNPhi",
+  "voice": "Dmitri - Deep and Measured",
+  "seconds": 2.64
+ },
+ "knight_boss_death": {
+  "session": "hK5IBOveAcaazvipKvvC",
+  "generation": "kIVHLoJrTQOSUspG7yxt",
+  "voice": "Ivar Scarzban",
+  "seconds": 2.24
+ },
+ "merchant_bye": {
+  "session": "azMZvStUhdWFVH5GHY1w",
+  "generation": "2LihSkL8y737RrWtHFI3",
+  "voice": "Ivan - New Year Storyteller",
+  "seconds": 1.84
  }
 }
